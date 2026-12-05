@@ -2649,6 +2649,9 @@ async function translateAndSpeak(text,fromLang,toLang,silent){
   if(initialReadBtn){initialReadBtn.style.opacity='1';initialReadBtn.style.pointerEvents='';}
 }
 
+function savedVoiceFor(langCode){
+  try{return (langCode==='fr'||langCode==='en'||langCode==='mk')?(localStorage.getItem('makedoo_v3_voice_'+langCode)||undefined):undefined;}catch(e){return undefined;}
+}
 async function speakText(text,langCode){
   const langMap={fr:'fr-FR',mk:'mk-MK',en:'en-US',es:'es-ES',de:'de-DE',it:'it-IT',ar:'ar-XA',sq:'sq-AL',sr:'sr-RS',tr:'tr-TR',el:'el-GR',bg:'bg-BG',nl:'nl-NL',pt:'pt-PT',ru:'ru-RU',pl:'pl-PL',uk:'uk-UA',ro:'ro-RO',hu:'hu-HU',cs:'cs-CZ',sk:'sk-SK',sl:'sl-SI',hr:'hr-HR',bs:'bs-BA',sv:'sv-SE',da:'da-DK',no:'nb-NO',fi:'fi-FI',is:'is-IS',et:'et-EE',lv:'lv-LV',lt:'lt-LT',ka:'ka-GE',hy:'hy-AM',be:'be-BY',ca:'ca-ES',eu:'eu-ES',cy:'cy-GB',ga:'ga-IE',mt:'mt-MT',zh:'zh-CN',ja:'ja-JP',th:'th-TH',km:'km-KH',id:'id-ID',vi:'vi-VN',lo:'lo-LA'};
   const lc=langMap[langCode]||'fr-FR';
@@ -2956,9 +2959,11 @@ async function exportEntry(mode=2){
       groups.push({original:ex.original,langFrom:ex.langFrom,translations:[{text:ex.translated,lang:ex.langTo}]});
     }
   }
+  const usedVoiceList=[];
   const ttsCall=async(text,lang)=>{
     try{
-      const res=await fetch(API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,languageCode:langMap[lang]||'en-US',speakingRate:0.85})});
+      if(savedVoiceFor(lang))usedVoiceList.push(savedVoiceFor(lang));
+      const res=await fetch(API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,languageCode:langMap[lang]||'en-US',speakingRate:0.85,voice:savedVoiceFor(lang)})});
       const data=await res.json();
       if(data.audioContent){const bytes=atob(data.audioContent);const arr=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)arr[i]=bytes.charCodeAt(i);chunks.push(arr)}
     }catch(e){}
@@ -2973,7 +2978,8 @@ async function exportEntry(mode=2){
     const a=document.createElement('a');
     a.href=url;a.download='makedoo_'+(selectedEntry.name||'export')+'_'+selectedEntry.date+'_MP3-'+(mode===2?'2':'1')+'L.mp3';
     document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
-    showToast('✓ MP3-'+(mode===2?'2':'1')+'L');
+    const usedVoices=[...new Set(usedVoiceList)].map(v=>v.split('-').pop().replace('Neural','')).join(', ');
+    showToast('✓ MP3-'+(mode===2?'2':'1')+'L'+(usedVoices?' · 🗣️ '+usedVoices:''));
   }else showToast('Export échoué');
   if(btn)btn.textContent='🎵 MP3-'+(mode===2?'2':'1')+'L';
 }
@@ -2991,7 +2997,7 @@ async function downloadOfflinePack(sessionData,btnEl){
   for(let i=0;i<activeExOff.length;i++){
     const ex=activeExOff[i];
     try{
-      const res=await fetch(API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:ex.translated,languageCode:langMap[ex.langTo]||'en-US',speakingRate:0.85})});
+      const res=await fetch(API_BASE+'/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:ex.translated,languageCode:langMap[ex.langTo]||'en-US',speakingRate:0.85,voice:savedVoiceFor(ex.langTo)})});
       const data=await res.json();
       if(data.audioContent){
         zip.file('audio_'+String(i).padStart(3,'0')+'.mp3',data.audioContent,{base64:true});
