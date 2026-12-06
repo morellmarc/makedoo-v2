@@ -1183,7 +1183,7 @@ input:focus{border-color:var(--blue)}
     </div>
     </div>
     <div class="setting-row" id="edit-item-sync-row" style="display:none">
-      <div class="setting-label">📝 Repères du texte (lecture synchronisée)</div>
+      <div class="setting-label">🦜 Repères du texte (lecture synchronisée)</div>
       <input type="url" id="edit-item-sync" placeholder="https://… (fichier .json, facultatif)">
     </div>
     <div class="setting-row" id="edit-item-type-row">
@@ -3817,7 +3817,7 @@ function renderAudioMainList(){
     +byCategory[cat].map(tr=>
       '<div style="display:flex;gap:6px;align-items:stretch"><button class="cs-btn" style="flex:1;min-width:0;text-align:left;display:flex;align-items:center;gap:8px" onclick="playAudioMainTrack(\''+tr.url.replace(/'/g,"\\'")+'\',\''+tr.title.replace(/'/g,"\\'")+'\')">'
       +'<span>'+(typeIcons[tr.type||'livre'])+'</span><span>'+(langFlags[tr.lang]||'🏳️')+'</span><span>'+tr.title+((tr.author||tr.year)?' <span style="color:var(--muted);font-weight:400">— '+[tr.author,tr.year].filter(Boolean).map(x=>String(x).replace(/</g,'&lt;')).join(', ')+'</span>':'')+'</span>'
-      +'</button>'+(tr.syncUrl?'<button class="cs-btn" title="📝" onclick="openSyncReader(\''+String(tr.id).replace(/[^\w-]/g,'')+'\')" style="flex-shrink:0;padding:0 12px;font-size:18px">📝</button>':'')+'</div>'
+      +'</button>'+(tr.syncUrl?'<button class="cs-btn" title="🦜" onclick="openSyncReader(\''+String(tr.id).replace(/[^\w-]/g,'')+'\')" style="flex-shrink:0;padding:0 12px;font-size:22px;line-height:1">🦜</button>':'')+'</div>'
     ).join('')
   ).join('')||'<div style="text-align:center;color:var(--muted);font-size:13px">'+t('noAudioAvailable')+'</div>';
 }
@@ -3828,15 +3828,16 @@ async function loadSyncData(url){
   const ok=d=>d&&Array.isArray(d.sentences)&&d.sentences.length;
   try{const r=await fetch(url);if(r.ok){const d=await r.json();if(ok(d))return d;}}catch(e){}
   const r2=await fetch(API_BASE+'/audio-sync-proxy?url='+encodeURIComponent(url));
-  if(!r2.ok)throw new Error('sync');
-  const d2=await r2.json();if(!ok(d2))throw new Error('sync');
+  let d2=null;try{d2=await r2.json();}catch(e){}
+  if(!r2.ok)throw new Error((d2&&d2.error)||('HTTP '+r2.status));
+  if(!ok(d2))throw new Error('Fichier de repères invalide');
   return d2;
 }
 async function openSyncReader(id){
   const tr=audioLibTracksCache.find(x=>x.id===id);
   if(!tr||!tr.syncUrl)return;
   showToast('⏳ …');
-  try{syncData=await loadSyncData(tr.syncUrl);}catch(e){showToast(t('loadError'));return;}
+  try{syncData=await loadSyncData(tr.syncUrl);}catch(e){showToast('⚠️ '+(e&&e.message?e.message:t('loadError')));return;}
   const player=document.getElementById('audio-main-player');
   if(player.getAttribute('src')!==tr.url){player.src=tr.url;}
   document.getElementById('sync-reader-title').textContent=tr.title;
