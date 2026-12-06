@@ -416,6 +416,22 @@ input:focus{border-color:var(--blue)}
   <audio id="audio-main-player" controls style="width:100%;margin-top:10px;flex-shrink:0"></audio>
 </div>
 
+<!-- LECTURE SYNCHRONISÉE : texte d'un livre audio, phrase en cours surlignée -->
+<div id="sync-reader" style="display:none;position:fixed;inset:0;z-index:8500;flex-direction:column;background:#F7F9FF">
+  <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#D9E7FF;border-bottom:1px solid var(--line)">
+    <button onclick="closeSyncReader()" style="border:none;background:#fff;border-radius:10px;padding:6px 12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">←</button>
+    <div id="sync-reader-title" style="flex:1;min-width:0;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+  </div>
+  <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#EAF1FF;border-bottom:1px solid var(--line)">
+    <button onclick="syncSkip(-10)" style="border:none;background:#fff;border-radius:10px;padding:6px 10px;font-size:16px;cursor:pointer">⏪</button>
+    <button id="sync-play-btn" onclick="syncTogglePlay()" style="border:none;background:#4A6FDC;color:#fff;border-radius:10px;padding:6px 14px;font-size:16px;cursor:pointer">▶</button>
+    <button onclick="syncSkip(10)" style="border:none;background:#fff;border-radius:10px;padding:6px 10px;font-size:16px;cursor:pointer">⏩</button>
+    <input type="range" id="sync-range" min="0" max="1000" value="0" style="flex:1;min-width:0">
+    <select id="sync-speed" onchange="syncSetSpeed(this.value)" style="border:none;border-radius:8px;padding:5px;font-size:13px;background:#fff"><option>0.8</option><option selected>1</option><option>1.25</option><option>1.5</option></select>
+  </div>
+  <div id="sync-reader-text" style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px 45vh;font-size:18px;line-height:1.55;color:var(--text);text-align:justify;hyphens:auto"></div>
+</div>
+
 <!-- ÉCRAN VIDÉOTHÈQUE (accessible depuis n'importe quel mode) -->
 <div id="video-main-screen" style="display:none;flex:1;flex-direction:column;overflow:hidden;min-height:0;position:relative;background:#CFE1FF;padding:12px;box-sizing:border-box">
   <div id="video-inventory-title" style="flex-shrink:0;text-align:center;font-size:16px;font-weight:700;color:var(--text);margin-bottom:10px"></div>
@@ -1165,6 +1181,10 @@ input:focus{border-color:var(--blue)}
       <div class="setting-label">Lien Amazon</div>
       <input type="url" id="edit-item-amazon" placeholder="https://www.amazon.fr/...">
     </div>
+    </div>
+    <div class="setting-row" id="edit-item-sync-row" style="display:none">
+      <div class="setting-label">📝 Repères du texte (lecture synchronisée)</div>
+      <input type="url" id="edit-item-sync" placeholder="https://… (fichier .json, facultatif)">
     </div>
     <div class="setting-row" id="edit-item-type-row">
       <div class="setting-label">Type</div>
@@ -3145,12 +3165,12 @@ function exportPdf(format='C'){
   }
 
   const css=format==='C'
-    ?'table{border-collapse:collapse;width:100%}th{background:#4A6CF7;color:white;padding:10px 14px;text-align:left}td{padding:10px 14px;border-bottom:1px solid #eee}td.orig{font-weight:700}tr:nth-child(even) td{background:#F8F9FF}'
+    ?'table{border-collapse:collapse;width:100%}th{background:#4A6CF7;color:white;padding:10px 14px;text-align:left}td{padding:10px 14px;border-bottom:1px solid #eee;text-align:justify}td.orig{font-weight:700}tr:nth-child(even) td{background:#F8F9FF}'
     :format==='T'
-    ?'.phrase-only{font-size:16px;color:#1A2340;padding:10px 0;border-bottom:1px solid #E4E8F5;page-break-inside:avoid}.lang-badge{display:inline-block;background:#4A6CF7;color:white;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;margin-right:8px}'
-    :'.phrase-block{margin:16px 0;padding:8px 0}.phrase-orig{font-size:16px;font-weight:700;color:#1A2340;margin-bottom:8px}.phrase-trans{font-size:15px;color:#2D4FBF;margin:4px 0;padding-left:12px}.lang-badge{display:inline-block;background:#4A6CF7;color:white;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;margin-right:8px}.phrase-sep{border:none;border-top:2px solid #E4E8F5;margin:8px 0}';
+    ?'.phrase-only{font-size:16px;color:#1A2340;padding:10px 0;text-align:justify;border-bottom:1px solid #E4E8F5;page-break-inside:avoid}.lang-badge{display:inline-block;background:#4A6CF7;color:white;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;margin-right:8px}'
+    :'.phrase-block{margin:16px 0;padding:8px 0}.phrase-orig{font-size:16px;font-weight:700;color:#1A2340;margin-bottom:8px;text-align:justify}.phrase-trans{font-size:15px;color:#2D4FBF;margin:4px 0;padding-left:12px;text-align:justify}.lang-badge{display:inline-block;background:#4A6CF7;color:white;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;margin-right:8px}.phrase-sep{border:none;border-top:2px solid #E4E8F5;margin:8px 0}';
 
-  const html='<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:Calibri,Arial,sans-serif;margin:30px;color:#1A2340}h1{font-size:22px;margin-bottom:4px}.meta{color:#8A96B4;font-size:13px;margin-bottom:24px}'+css+'@media print{body{margin:15px}}</style><title>'+name+(format==='T'?' - '+langs.map(l=>l.toUpperCase()).join('-'):'')+'</title></head><body>'
+  const html='<!DOCTYPE html><html lang="'+(langs[0]||activeToP||'fr')+'"><head><meta charset="UTF-8"><style>body{font-family:Calibri,Arial,sans-serif;margin:30px;color:#1A2340;hyphens:auto;-webkit-hyphens:auto}h1{font-size:22px;margin-bottom:4px}.meta{color:#8A96B4;font-size:13px;margin-bottom:24px}'+css+'@media print{body{margin:15px}}</style><title>'+name+(format==='T'?' - '+langs.map(l=>l.toUpperCase()).join('-'):'')+'</title></head><body>'
     +'<h1>📖 '+name+' <span style="font-size:13px;color:#8A96B4;font-weight:normal">PDF-'+format+'</span></h1>'
     +'<div class="meta">📅 '+date+' · 📍 '+(selectedEntry.location||'')+' · '+groups.length+' phrase(s)'+(format==='T'?' · '+langs.map(l=>l.toUpperCase()).join(', '):'')+'</div>'
     +body
@@ -3795,12 +3815,82 @@ function renderAudioMainList(){
   listEl.innerHTML=Object.keys(byCategory).map(cat=>
     '<div style="font-weight:800;font-size:13px;margin-top:8px;text-transform:capitalize">'+cat+'</div>'
     +byCategory[cat].map(tr=>
-      '<button class="cs-btn" style="width:100%;text-align:left;display:flex;align-items:center;gap:8px" onclick="playAudioMainTrack(\''+tr.url.replace(/'/g,"\\'")+'\',\''+tr.title.replace(/'/g,"\\'")+'\')">'
+      '<div style="display:flex;gap:6px;align-items:stretch"><button class="cs-btn" style="flex:1;min-width:0;text-align:left;display:flex;align-items:center;gap:8px" onclick="playAudioMainTrack(\''+tr.url.replace(/'/g,"\\'")+'\',\''+tr.title.replace(/'/g,"\\'")+'\')">'
       +'<span>'+(typeIcons[tr.type||'livre'])+'</span><span>'+(langFlags[tr.lang]||'🏳️')+'</span><span>'+tr.title+((tr.author||tr.year)?' <span style="color:var(--muted);font-weight:400">— '+[tr.author,tr.year].filter(Boolean).map(x=>String(x).replace(/</g,'&lt;')).join(', ')+'</span>':'')+'</span>'
-      +'</button>'
+      +'</button>'+(tr.syncUrl?'<button class="cs-btn" title="📝" onclick="openSyncReader(\''+String(tr.id).replace(/[^\w-]/g,'')+'\')" style="flex-shrink:0;padding:0 12px;font-size:18px">📝</button>':'')+'</div>'
     ).join('')
   ).join('')||'<div style="text-align:center;color:var(--muted);font-size:13px">'+t('noAudioAvailable')+'</div>';
 }
+
+// ── Lecture synchronisée : texte du livre audio, phrase en cours surlignée ──
+let syncData=null,syncCur=-1,syncReaderHistory=false,syncBound=false,syncSeeking=false;
+async function loadSyncData(url){
+  const ok=d=>d&&Array.isArray(d.sentences)&&d.sentences.length;
+  try{const r=await fetch(url);if(r.ok){const d=await r.json();if(ok(d))return d;}}catch(e){}
+  const r2=await fetch(API_BASE+'/audio-sync-proxy?url='+encodeURIComponent(url));
+  if(!r2.ok)throw new Error('sync');
+  const d2=await r2.json();if(!ok(d2))throw new Error('sync');
+  return d2;
+}
+async function openSyncReader(id){
+  const tr=audioLibTracksCache.find(x=>x.id===id);
+  if(!tr||!tr.syncUrl)return;
+  showToast('⏳ …');
+  try{syncData=await loadSyncData(tr.syncUrl);}catch(e){showToast(t('loadError'));return;}
+  const player=document.getElementById('audio-main-player');
+  if(player.getAttribute('src')!==tr.url){player.src=tr.url;}
+  document.getElementById('sync-reader-title').textContent=tr.title;
+  const box=document.getElementById('sync-reader-text');
+  box.innerHTML='';syncCur=-1;
+  syncData.sentences.forEach((s,i)=>{
+    const sp=document.createElement('span');
+    sp.className='sync-s';sp.dataset.i=i;sp.textContent=s.text+' ';
+    sp.style.cssText='padding:2px 3px;border-radius:6px;cursor:pointer;transition:background .15s';
+    sp.onclick=()=>{player.currentTime=s.t+0.05;player.play();};
+    box.appendChild(sp);
+  });
+  if(!syncBound){
+    syncBound=true;
+    player.addEventListener('timeupdate',syncOnTime);
+    player.addEventListener('play',syncUpdatePlayBtn);player.addEventListener('pause',syncUpdatePlayBtn);
+    const rg=document.getElementById('sync-range');
+    rg.addEventListener('input',()=>{syncSeeking=true;});
+    rg.addEventListener('change',()=>{if(player.duration)player.currentTime=player.duration*rg.value/1000;syncSeeking=false;});
+  }
+  player.playbackRate=parseFloat(document.getElementById('sync-speed').value)||1;
+  document.getElementById('sync-reader').style.display='flex';
+  if(!syncReaderHistory){try{history.pushState({mkReader:'sync'},'');syncReaderHistory=true;}catch(e){}}
+  syncUpdatePlayBtn();
+  player.play().catch(()=>{});
+}
+function syncOnTime(){
+  const sr=document.getElementById('sync-reader');
+  if(!syncData||!sr||sr.style.display==='none')return;
+  const player=document.getElementById('audio-main-player');
+  const S_=syncData.sentences,t0=player.currentTime;
+  let lo=0,hi=S_.length-1,idx=0;
+  while(lo<=hi){const m=(lo+hi)>>1;if(S_[m].t<=t0){idx=m;lo=m+1;}else hi=m-1;}
+  if(!syncSeeking&&player.duration)document.getElementById('sync-range').value=Math.round(t0/player.duration*1000);
+  if(idx===syncCur)return;
+  syncCur=idx;
+  document.querySelectorAll('#sync-reader-text .sync-s').forEach(el=>{
+    const on=parseInt(el.dataset.i)===idx;
+    el.style.background=on?'#FFE0B2':'';el.style.fontWeight=on?'600':'';
+    if(on)el.scrollIntoView({block:'center',behavior:'smooth'});
+  });
+}
+function syncUpdatePlayBtn(){
+  const p=document.getElementById('audio-main-player'),b=document.getElementById('sync-play-btn');
+  if(b)b.textContent=p.paused?'▶':'⏸';
+}
+function syncTogglePlay(){const p=document.getElementById('audio-main-player');if(p.paused)p.play();else p.pause();}
+function syncSkip(d){const p=document.getElementById('audio-main-player');p.currentTime=Math.max(0,p.currentTime+d);}
+function syncSetSpeed(v){document.getElementById('audio-main-player').playbackRate=parseFloat(v)||1;}
+function closeSyncReader(){
+  if(syncReaderHistory){history.back();return;}
+  closeSyncReaderUI();
+}
+function closeSyncReaderUI(){document.getElementById('sync-reader').style.display='none';}
 
 function playAudioMainTrack(url,title){
   const player=document.getElementById('audio-main-player');
@@ -3939,6 +4029,8 @@ function closePdfReader(){
 window.addEventListener('popstate',function(){
   const ev=document.getElementById('embed-viewer');
   if(embedViewerHistory&&ev&&ev.style.display!=='none'){embedViewerHistory=false;closeEmbedViewerUI();return;}
+  const sr=document.getElementById('sync-reader');
+  if(syncReaderHistory&&sr&&sr.style.display!=='none'){syncReaderHistory=false;closeSyncReaderUI();return;}
   const rv=document.getElementById('pdf-reader-view');
   if(pdfReaderHistory&&rv&&rv.style.display!=='none'){pdfReaderHistory=false;closePdfReaderUI();}
 });
@@ -4159,6 +4251,8 @@ async function openEditItem(kind,id){
   document.getElementById('edit-item-type').value=item.type||'livre';
   document.getElementById('edit-item-type-row').style.display=kind==='audio'?'block':'none'; // type géré seulement pour les audios
   document.getElementById('edit-item-lang').value=item.lang||'fr';
+  document.getElementById('edit-item-sync-row').style.display=kind==='audio'?'block':'none';
+  document.getElementById('edit-item-sync').value=item.syncUrl||'';
   document.getElementById('edit-item-sheet-block').style.display=(kind==='pdf'||kind==='audio')?'block':'none'; // auteur et année : textes et audios
   ['description','amazon'].forEach(k=>{document.getElementById('edit-item-'+k).parentElement.style.display=kind==='pdf'?'':'none';}); // descriptif et lien Amazon : textes seulement
   ['author','year','description','amazon'].forEach(k=>{document.getElementById('edit-item-'+k).value=item[k]||'';});
@@ -4200,7 +4294,7 @@ async function confirmEditItem(){
   if(!pin){statusEl.textContent='❌ Code PIN requis';statusEl.style.color='var(--red-text)';return;}
   statusEl.textContent='⏳ …';statusEl.style.color='var(--muted)';
   try{
-    const res=await fetch(API_BASE+'/'+editItemKind+'-update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({id:editItemId,title,url,type,lang,category,pin},editItemKind==='pdf'?{author:document.getElementById('edit-item-author').value.trim(),year:document.getElementById('edit-item-year').value.trim(),description:document.getElementById('edit-item-description').value.trim(),amazon:document.getElementById('edit-item-amazon').value.trim()}:(editItemKind==='audio'?{author:document.getElementById('edit-item-author').value.trim(),year:document.getElementById('edit-item-year').value.trim()}:{})))});
+    const res=await fetch(API_BASE+'/'+editItemKind+'-update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({id:editItemId,title,url,type,lang,category,pin},editItemKind==='pdf'?{author:document.getElementById('edit-item-author').value.trim(),year:document.getElementById('edit-item-year').value.trim(),description:document.getElementById('edit-item-description').value.trim(),amazon:document.getElementById('edit-item-amazon').value.trim()}:(editItemKind==='audio'?{author:document.getElementById('edit-item-author').value.trim(),year:document.getElementById('edit-item-year').value.trim(),syncUrl:document.getElementById('edit-item-sync').value.trim()}:{})))});
     const data=await res.json();
     if(!res.ok){statusEl.textContent='❌ '+(data.error||'Erreur');statusEl.style.color='var(--red-text)';return;}
     statusEl.textContent='✅ Fiche enregistrée';statusEl.style.color='var(--green-text)';
