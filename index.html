@@ -417,10 +417,11 @@ input:focus{border-color:var(--blue)}
 </div>
 
 <!-- LECTURE SYNCHRONISÉE : texte d'un livre audio, phrase en cours surlignée -->
-<div id="sync-reader" style="display:none;position:fixed;inset:0;z-index:8500;flex-direction:column;background:#F7F9FF">
-  <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#D9E7FF;border-bottom:1px solid var(--line)">
-    <button onclick="closeSyncReader()" style="border:none;background:#fff;border-radius:10px;padding:6px 12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">←</button>
-    <div id="sync-reader-title" style="flex:1;min-width:0;font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+<div id="sync-reader" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;max-width:480px;margin:0 auto;z-index:8500;flex-direction:column;overflow:hidden;background:#F7F9FF">
+  <div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#D9E7FF;border-bottom:1px solid #C7D5FF;flex-shrink:0;position:relative;z-index:2">
+    <button class="cs-btn" onclick="closeSyncReader()" style="flex-shrink:0">← <span id="sync-reader-back">Retour</span></button>
+    <div id="sync-reader-title" style="flex:1;font-weight:800;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center"></div>
+    <button class="cs-btn" onclick="closeSyncReader()" style="flex-shrink:0;font-size:15px;font-weight:800" aria-label="Fermer">✕</button>
   </div>
   <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#EAF1FF;border-bottom:1px solid var(--line)">
     <button onclick="syncSkip(-10)" style="border:none;background:#fff;border-radius:10px;padding:6px 10px;font-size:16px;cursor:pointer">⏪</button>
@@ -3841,6 +3842,7 @@ async function openSyncReader(id){
   const player=document.getElementById('audio-main-player');
   if(player.getAttribute('src')!==tr.url){player.src=tr.url;}
   document.getElementById('sync-reader-title').textContent=tr.title;
+  document.getElementById('sync-reader-back').textContent=t('back').replace('← ','')||'Retour';
   const box=document.getElementById('sync-reader-text');
   box.innerHTML='';syncCur=-1;
   syncData.sentences.forEach((s,i)=>{
