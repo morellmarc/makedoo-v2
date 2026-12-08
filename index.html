@@ -3897,8 +3897,21 @@ function closeSyncReaderUI(){document.getElementById('sync-reader').style.displa
 
 function playAudioMainTrack(url,title){
   const player=document.getElementById('audio-main-player');
+  const host=(function(){try{return new URL(url,location.href).host;}catch(e){return '';}})();
+  player.onerror=function(){
+    if(!player.getAttribute('src'))return; // src vidé à la fermeture : pas une vraie erreur
+    const c=player.error?player.error.code:0;
+    const why={1:'chargement interrompu',2:'erreur réseau',3:'fichier illisible',4:'fichier introuvable ou refusé'}[c]||'erreur';
+    showToast('⚠️ Audio impossible ('+why+', code '+c+') — '+host);
+  };
+  player.onwaiting=function(){showToast('⏳ Chargement…');};
   player.src=url;
-  player.play();
+  player.load();
+  const pr=player.play();
+  if(pr&&pr.catch)pr.catch(function(e){
+    if(e&&e.name==='AbortError')return;
+    showToast('⚠️ Lecture bloquée : '+((e&&e.name)||'')+' '+((e&&e.message)||'').slice(0,60));
+  });
   showToast('🎧 '+title);
 }
 
