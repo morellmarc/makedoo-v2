@@ -3896,22 +3896,32 @@ function closeSyncReader(){
 }
 function closeSyncReaderUI(){document.getElementById('sync-reader').style.display='none';}
 
-function playAudioMainTrack(url,title){
+function playAudioMainTrack(url,title,isRetry){
   const player=document.getElementById('audio-main-player');
   const host=(function(){try{return new URL(url,location.href).host;}catch(e){return '';}})();
+  const tok=Date.now()+'-'+Math.random();
+  player._tok=tok;
+  // Premier échec : on réessaie une fois avec un paramètre unique (contourne une copie défectueuse dans le cache du navigateur)
+  function failed(msg){
+    if(player._tok!==tok)return;
+    if(!isRetry){
+      playAudioMainTrack(url+(url.indexOf('?')<0?'?':'&')+'r='+Date.now(),title,true);
+      return;
+    }
+    showToast('⚠️ Audio impossible : '+msg+'\n'+host+' …'+String(url).slice(-45),9000);
+  }
   player.onerror=function(){
     if(!player.getAttribute('src'))return; // src vidé à la fermeture : pas une vraie erreur
     const c=player.error?player.error.code:0;
-    const why={1:'chargement interrompu',2:'erreur réseau',3:'fichier illisible',4:'fichier introuvable ou refusé'}[c]||'erreur';
-    showToast('⚠️ Audio impossible ('+why+', code '+c+')\n'+host+' …'+String(url).slice(-45),9000);
+    failed(({1:'chargement interrompu',2:'erreur réseau',3:'fichier illisible',4:'fichier introuvable ou refusé'}[c]||'erreur')+' (code '+c+')');
   };
-  player.onwaiting=function(){showToast('⏳ Chargement…');};
+  player.onwaiting=function(){if(player._tok===tok)showToast('⏳ Chargement…');};
   player.src=url;
   player.load();
   const pr=player.play();
   if(pr&&pr.catch)pr.catch(function(e){
     if(e&&e.name==='AbortError')return;
-    showToast('⚠️ Lecture impossible : '+((e&&e.name)||'')+'\n'+host+' …'+String(url).slice(-45),9000);
+    failed((e&&e.name)||'lecture refusée');
   });
   showToast('🎧 '+title);
 }
