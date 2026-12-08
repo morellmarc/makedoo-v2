@@ -182,12 +182,12 @@ input:focus{border-color:var(--blue)}
   </div>
   <div style="flex:1"></div>
   <div style="display:flex;gap:4px;align-items:center">
-    <button class="info-card-top" id="pdf-top-icon" style="background:#E3D9FF;color:#5B3DB8;font-size:25px;line-height:1;padding:0" onclick="openPdfEntry()">📚</button>
+    <button class="info-card-top" id="pdf-top-icon" style="background:none;padding:0;overflow:hidden" onclick="openPdfEntry()" title="Bibliothèque de textes"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#F0E8FF"/><rect x="6" y="21" width="22" height="6" rx="1.6" fill="#F4511E"/><rect x="8" y="22.6" width="18" height="1.2" fill="#FFD2C4"/><rect x="8" y="14.5" width="19" height="6" rx="1.6" fill="#1E88E5"/><rect x="10" y="16.1" width="15" height="1.2" fill="#BBDEFB"/><rect x="5.5" y="8" width="20" height="6" rx="1.6" fill="#43A047" transform="rotate(-5 15 11)"/><rect x="7.5" y="9.7" width="16" height="1.2" fill="#C8E6C9" transform="rotate(-5 15 11)"/></svg></button>
     <button class="info-card-top" id="audio-top-icon" style="background:#FFE9CC;color:#B36A00" onclick="openAudioEntry()">🎧</button>
-    <button class="info-card-top" id="video-top-icon" style="background:#FFDDE3;color:#C0002A" onclick="openVideoEntry()" title="Inventaire des vidéos">🎬</button>
+    <button class="info-card-top" id="video-top-icon" style="background:none;padding:0;overflow:hidden" onclick="openVideoEntry()" title="Inventaire des vidéos"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#FFE6EC"/><rect x="6" y="14" width="22" height="13" rx="2.2" fill="#2B2F77"/><path d="M13.5 17v7l6-3.5z" fill="#FFC107"/><g transform="rotate(-10 6 14)"><rect x="6" y="8.2" width="22" height="5" rx="1.4" fill="#2B2F77"/><path d="M9 8.2l3 5h3.4l-3-5zM15.4 8.2l3 5h3.4l-3-5zM21.8 8.2l3 5h3l-1.6-5z" fill="#FF3D5A"/><path d="M12 8.2l3 5M18.4 8.2l3 5" stroke="#FFC107" stroke-width="0" /></g></svg></button>
     <button class="info-card-top" id="mp3-import-top-icon" style="background:#FDE6E6;padding:0" onclick="soloOpenMp3Picker()" title="Importer un enregistrement audio ou un document PDF"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v8h4.2L12 20.2 4.8 11H9z" fill="#D20000" stroke="#D20000" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
     <input type="file" id="mp3-import-input" accept="audio/*,application/pdf,.pdf" style="display:none" onchange="soloMp3FileSelected(event)">
-    <button class="info-card-top" id="info-top-icon" onclick="togglePlusPresentation()">ℹ️</button>
+    <button class="info-card-top" id="info-top-icon" style="background:none;padding:0;overflow:hidden" onclick="togglePlusPresentation()" title="Présentation"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><defs><linearGradient id="iB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A4BB5"/><stop offset="1" stop-color="#C026D3"/></linearGradient></defs><rect width="34" height="34" rx="11" fill="#E8EEFF"/><path d="M10.5 8.5h13v3.2h-4.4v10.6h4.4v3.2h-13v-3.2h4.4V11.7h-4.4z" fill="url(#iB)"/><circle cx="26.5" cy="8" r="2.6" fill="#FF9800"/></svg></button>
     <button class="setup-card-top" id="settings-top-icon" onclick="showOv('ov-setup');refreshAccountUI()">⚙</button>
   </div>
 </div>
@@ -5727,6 +5727,8 @@ function tutoLinkForLang(map){
   return map&&(map[S.uiLang]||map['en'])||'';
 }
 
+const HOME_ICON_BOOKS='<svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#F0E8FF"/><rect x="6" y="21" width="22" height="6" rx="1.6" fill="#F4511E"/><rect x="8" y="22.6" width="18" height="1.2" fill="#FFD2C4"/><rect x="8" y="14.5" width="19" height="6" rx="1.6" fill="#1E88E5"/><rect x="10" y="16.1" width="15" height="1.2" fill="#BBDEFB"/><rect x="5.5" y="8" width="20" height="6" rx="1.6" fill="#43A047" transform="rotate(-5 15 11)"/><rect x="7.5" y="9.7" width="16" height="1.2" fill="#C8E6C9" transform="rotate(-5 15 11)"/></svg>';
+const HOME_ICON_VIDEO='<svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#FFE6EC"/><rect x="6" y="14" width="22" height="13" rx="2.2" fill="#2B2F77"/><path d="M13.5 17v7l6-3.5z" fill="#FFC107"/><g transform="rotate(-10 6 14)"><rect x="6" y="8.2" width="22" height="5" rx="1.4" fill="#2B2F77"/><path d="M9 8.2l3 5h3.4l-3-5zM15.4 8.2l3 5h3.4l-3-5zM21.8 8.2l3 5h3l-1.6-5z" fill="#FF3D5A"/><path d="M12 8.2l3 5M18.4 8.2l3 5" stroke="#FFC107" stroke-width="0" /></g></svg>';
 function tutoButtonsHtml(){
   const L=customInfoText||{};
   const pdfId=tutoLinkForLang(L.pdfLinks);
@@ -5735,9 +5737,9 @@ function tutoButtonsHtml(){
   const ytLegacy=tutoLinkForLang(L.youtubeLinks); // ancien lien YouTube libre : conservé tant qu'aucune vidéo n'est choisie
   const btn=(icon,bg,fg,fn,title)=>'<button title="'+title+'" onclick="event.stopPropagation();'+fn+'" style="width:34px;height:34px;border:none;border-radius:11px;background:'+bg+';color:'+fg+';font-size:18px;line-height:1;padding:0;cursor:pointer;margin:10px 6px 0;box-shadow:0 2px 8px rgba(0,0,0,0.12)">'+icon+'</button>';
   let html='';
-  if(pdfId)html+=btn('📚','#E3D9FF','#5B3DB8','openHomeText()','Texte').replace('font-size:18px','font-size:25px');
+  if(pdfId)html+=btn(HOME_ICON_BOOKS,'transparent','#5B3DB8','openHomeText()','Texte');
   if(audioId)html+=btn('🎧','#FFE9CC','#B36A00','openHomeAudio()','Audio');
-  if(videoId||ytLegacy)html+=btn('🎬','#FFDDE3','#C0002A','openHomeVideo()','Vidéo');
+  if(videoId||ytLegacy)html+=btn(HOME_ICON_VIDEO,'transparent','#C0002A','openHomeVideo()','Vidéo');
   return html?'<div style="display:flex;justify-content:center">'+html+'</div>':'';
 }
 
