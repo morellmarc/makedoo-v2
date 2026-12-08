@@ -184,8 +184,8 @@ input:focus{border-color:var(--blue)}
     <button class="info-card-top" id="pdf-top-icon" style="background:#E3D9FF;color:#5B3DB8;font-size:25px;line-height:1;padding:0" onclick="openPdfEntry()">📚</button>
     <button class="info-card-top" id="audio-top-icon" style="background:#FFE9CC;color:#B36A00" onclick="openAudioEntry()">🎧</button>
     <button class="info-card-top" id="video-top-icon" style="background:#FFDDE3;color:#C0002A" onclick="openVideoEntry()" title="Inventaire des vidéos">🎬</button>
-    <button class="info-card-top" id="mp3-import-top-icon" style="background:#D9F2E3;color:#0A8F4C" onclick="soloOpenMp3Picker()" title="Importer un enregistrement">🎙️</button>
-    <input type="file" id="mp3-import-input" accept="audio/*" style="display:none" onchange="soloMp3FileSelected(event)">
+    <button class="info-card-top" id="mp3-import-top-icon" style="background:#D9F2E3;color:#0A8F4C" onclick="soloOpenMp3Picker()" title="Importer un enregistrement audio ou un document PDF">🎙️</button>
+    <input type="file" id="mp3-import-input" accept="audio/*,application/pdf,.pdf" style="display:none" onchange="soloMp3FileSelected(event)">
     <button class="info-card-top" id="info-top-icon" onclick="togglePlusPresentation()">ℹ️</button>
     <button class="setup-card-top" id="settings-top-icon" onclick="showOv('ov-setup');refreshAccountUI()">⚙</button>
   </div>
@@ -746,7 +746,7 @@ input:focus{border-color:var(--blue)}
 
 <div class="overlay" id="ov-mp3-import" style="display:none">
   <div class="overlay-card" style="text-align:center">
-    <div class="overlay-title" style="text-align:center">🎙️ Import d'un enregistrement</div>
+    <div class="overlay-title" id="mp3-import-title" style="text-align:center">🎙️ Import d'un enregistrement</div>
     <div id="mp3-import-status" style="font-size:13px;color:var(--muted);margin-bottom:14px;min-height:18px">Préparation…</div>
     <div style="background:var(--neutral-light);border-radius:8px;height:10px;overflow:hidden;margin-bottom:18px">
       <div id="mp3-import-bar" style="background:linear-gradient(135deg,var(--blue),var(--blue-dark));height:100%;width:0%;transition:width 0.25s"></div>
@@ -5239,6 +5239,8 @@ async function soloMp3FileSelected(event){
   const file=event.target.files&&event.target.files[0];
   event.target.value='';
   if(!file)return;
+  if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){soloPdfFileSelected(file);return;}
+  const ttl0=document.getElementById('mp3-import-title');if(ttl0)ttl0.textContent='🎙️ Import d\'un enregistrement';
   mp3ImportCancelled=false;
   mp3ImportSessionId=null;
   const fromLang=S.langFrom,toLang=S.langTo;
@@ -5287,6 +5289,102 @@ async function soloMp3FileSelected(event){
     showToast('❌ '+e.message);
   }
   mp3ImportSessionId=null;
+}
+
+
+// ── Import d'un petit document PDF en mode SOLO : texte -> phrases -> traduction phrase par phrase ──
+const PDF_IMPORT_MAX_SENTENCES=150;
+let pdfImportBusy=false;
+function pdfTextToSentences(lines){
+  const units=[];let cur='';
+  const flush=()=>{if(cur.trim())units.push(cur.trim());cur='';};
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i];
+    if(!l)continue;
+    if(/^\d{1,4}$/.test(l))continue; // numéro de page
+    if(cur&&/[A-Za-zÀ-ÿ]-$/.test(cur)&&/^[a-zà-ÿ]/.test(l))cur=cur.slice(0,-1)+l; // mot coupé en fin de ligne
+    else cur+=(cur?' ':'')+l;
+    const nxt=lines[i+1]||'';
+    const isTitle=(cur===l&&l.length<60&&!/[.!?…,;:»”"]$/.test(l)&&/^[A-ZÀ-ÖØ-ÞЀ-Я0-9]/.test(nxt));
+    if(/[.!?…»”"]$/.test(l)||isTitle)flush();
+  }
+  flush();
+  const out=[];
+  for(const u of units){
+    const parts=u.replace(/([.!?…])(["»”)]*)\s+(?=[«"“(A-ZÀ-ÖØ-ÞЀ-Я0-9])/g,function(m,a,b,off,str){
+      // pas de coupure après une initiale ou une abréviation d'une lettre (« M. Dupont »)
+      return (a==='.'&&/(^|\s)[A-ZÀ-Ý]$/.test(str.slice(Math.max(0,off-2),off)))?m:a+b+'\u0001';
+    }).split('\u0001');
+    let first=true;
+    for(const p0 of parts){
+      const p=p0.replace(/\s+/g,' ').trim();
+      if(!p)continue;
+      if(!first&&out.length&&p.length<25&&!/[.!?…]$/.test(out[out.length-1]))out[out.length-1]+=' '+p;
+      else out.push(p);
+      first=false;
+    }
+  }
+  return out;
+}
+async function extractPdfLines(file,onProgress){
+  await loadPdfJs();
+  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const lines=[];
+  for(let n=1;n<=doc.numPages;n++){
+    if(mp3ImportCancelled)break;
+    if(onProgress)onProgress(n,doc.numPages);
+    const page=await doc.getPage(n);
+    const tc=await page.getTextContent();
+    let line='',lastY=null;
+    for(const it of tc.items){
+      const y=it.transform?it.transform[5]:null;
+      if(lastY!==null&&y!==null&&Math.abs(y-lastY)>3){if(line.trim())lines.push(line.replace(/\s+/g,' ').trim());line='';}
+      line+=it.str;
+      if(it.hasEOL){if(line.trim())lines.push(line.replace(/\s+/g,' ').trim());line='';lastY=null;}
+      else lastY=y;
+    }
+    if(line.trim())lines.push(line.replace(/\s+/g,' ').trim());
+    page.cleanup();
+  }
+  try{doc.destroy();}catch(e){}
+  return lines;
+}
+async function soloPdfFileSelected(file){
+  if(pdfImportBusy||mp3ImportSessionId){showToast('Un import est déjà en cours');return;}
+  pdfImportBusy=true;mp3ImportCancelled=false;
+  const fromLang=S.langFrom,toLang=S.langTo;
+  const statusEl=document.getElementById('mp3-import-status');
+  const barEl=document.getElementById('mp3-import-bar');
+  const ttl=document.getElementById('mp3-import-title');if(ttl)ttl.textContent='📄 Traduction du document';
+  showOv('ov-mp3-import');
+  if(statusEl)statusEl.textContent='Lecture du PDF…';
+  if(barEl)barEl.style.width='0%';
+  try{
+    const lines=await extractPdfLines(file,(n,tot)=>{if(statusEl)statusEl.textContent='Lecture du PDF… page '+n+' / '+tot;});
+    if(mp3ImportCancelled){hideOv('ov-mp3-import');pdfImportBusy=false;showToast('Import annulé');return;}
+    let sents=pdfTextToSentences(lines);
+    if(!sents.length)throw new Error('Aucun texte trouvé dans ce PDF (document scanné ?)');
+    let cut=false;
+    if(sents.length>PDF_IMPORT_MAX_SENTENCES){sents=sents.slice(0,PDF_IMPORT_MAX_SENTENCES);cut=true;}
+    let done=0;
+    for(let i=0;i<sents.length;i++){
+      if(mp3ImportCancelled)break;
+      if(statusEl)statusEl.textContent='Traduction '+(i+1)+' / '+sents.length+'…';
+      if(barEl)barEl.style.width=Math.round((i/sents.length)*100)+'%';
+      await translateAndSpeak(sents[i],fromLang,toLang,true);
+      done++;
+    }
+    if(barEl)barEl.style.width='100%';
+    hideOv('ov-mp3-import');
+    if(done){
+      showToast(mp3ImportCancelled?('Import interrompu — '+done+' phrase(s) traduite(s)'):(cut?('✅ '+done+' premières phrases traduites (document tronqué)'):('✅ Document traduit — '+done+' phrase(s)')));
+      setScreen(2);
+    }else showToast('Import annulé');
+  }catch(e){
+    hideOv('ov-mp3-import');
+    showToast('❌ '+(e&&e.message?e.message:'Lecture du PDF impossible'));
+  }
+  pdfImportBusy=false;
 }
 
 function soloCancelMp3Import(){
