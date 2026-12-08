@@ -97,6 +97,11 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI'
 .setup-card{width:36px;height:36px;border-radius:12px;background:var(--neutral-light);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted)}
 .setup-card-top{width:34px;height:34px;border-radius:11px;background:var(--neutral-light);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--muted);flex-shrink:0}
 .info-card-top{width:34px;height:34px;border-radius:11px;background:var(--blue-light);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--blue);flex-shrink:0}
+/* Ordinateur uniquement : drapeaux du choix des langues très légèrement plus grands (smartphone inchangé) */
+@media (min-width:700px) and (hover:hover) and (pointer:fine){
+  #solo-flag-a-small,#solo-flag-b-small{font-size:31px !important}
+  #swap-langs-btn{font-size:22px !important}
+}
 
 /* ── ACTION BUTTONS ── */
 .action-btn{border:none;border-radius:10px;font-size:13px;font-weight:700;padding:7px 14px;cursor:pointer;letter-spacing:0.2px;transition:opacity 0.15s;font-family:inherit}
