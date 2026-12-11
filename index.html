@@ -456,8 +456,8 @@ input:focus{border-color:var(--blue)}
     <select id="games-main-filter-cat" onchange="renderGamesList()" style="width:100%;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-family:inherit;background:#fff;margin-bottom:8px"></select>
   </div>
   <div id="games-main-list" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;flex:1;min-height:0"></div>
-<div id="game-viewer" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;z-index:5;background:#CFE1FF;flex-direction:column;overflow:hidden">
-  <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#D9E7FF;border-bottom:1px solid #C7D5FF;flex-shrink:0">
+<div id="game-viewer" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;max-width:480px;margin:0 auto;z-index:9000;background:#fff;flex-direction:column;overflow:hidden">
+  <div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#D9E7FF;border-bottom:1px solid #C7D5FF;flex-shrink:0">
     <button class="cs-btn" onclick="closeGameViewer()" style="flex-shrink:0">← <span id="game-viewer-back">Retour</span></button>
     <div id="game-viewer-title" style="flex:1;font-weight:800;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center"></div>
     <a id="game-viewer-ext" href="#" target="_blank" rel="noopener" class="cs-btn" style="flex-shrink:0;text-decoration:none;font-size:13px" title="Ouvrir dans un onglet">↗</a>
@@ -1869,7 +1869,17 @@ function showTopCenter(){isLearn()?showLessons():showConversations()}
 // ── Screen ─────────────────────────────────────────────────────
 function setScreen(n){S.screen=n;S.isSpeaking=false;if(n===0)S.duoReadMode=false;renderScreen()}
 
+// Si un écran de bibliothèque (textes, audios, vidéos, jeux) est ouvert, un simple rafraîchissement
+// (changement de langue de l'interface, etc.) ne doit pas faire réapparaître l'accueil ou l'écran principal par-dessus.
 function renderScreen(){
+  const ids=['welcome-intro','main-layout-el','plus-screen'];
+  const libOpen=['pdf-main-screen','audio-main-screen','video-main-screen','games-main-screen'].some(id=>{const e=document.getElementById(id);return e&&e.style.display==='flex';});
+  const before={};
+  if(libOpen)ids.forEach(id=>{const e=document.getElementById(id);before[id]=e?e.style.display:null;});
+  renderScreenCore();
+  if(libOpen)ids.forEach(id=>{const e=document.getElementById(id);if(e&&before[id]!==null)e.style.display=before[id];});
+}
+function renderScreenCore(){
   updateAudioIconState();
   if(S.screen!==0){
     const wiGlobal=document.getElementById('welcome-intro');
