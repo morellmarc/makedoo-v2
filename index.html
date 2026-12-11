@@ -4087,8 +4087,12 @@ function playGameById(id){
   frame.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads'+(sameOrigin?'':' allow-same-origin'));
   document.getElementById('game-viewer-title').textContent=g.title||'';
   document.getElementById('game-viewer-back').textContent=gt('back');
-  document.getElementById('game-viewer-ext').href=url;
-  frame.src=url;
+  // Transmet la langue de Makedoo au jeu : paramètre ?lang= (lu au démarrage) + message (au chargement)
+  let gameUrl=url;
+  try{const u=new URL(url);u.searchParams.set('lang',S.uiLang||'fr');gameUrl=u.toString();}catch(e){}
+  document.getElementById('game-viewer-ext').href=gameUrl;
+  frame.onload=function(){try{frame.contentWindow.postMessage({type:'makedoo-lang',lang:S.uiLang||'fr'},'*');}catch(e){}};
+  frame.src=gameUrl;
   document.getElementById('game-viewer').style.display='flex';
   try{history.pushState({mkReader:'game'},'');gameViewerHistory=true;}catch(e){}
 }
@@ -4098,7 +4102,7 @@ function closeGameViewer(){
 }
 function closeGameViewerUI(){
   const frame=document.getElementById('game-viewer-frame');
-  if(frame)frame.src='about:blank';
+  if(frame){frame.onload=null;frame.src='about:blank';}
   const gv=document.getElementById('game-viewer');
   if(gv)gv.style.display='none';
 }
