@@ -135,8 +135,8 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI'
 .text-input-zone.visible{display:block}
 
 /* ── MODE BAR ── */
-.mode-bar{display:flex;justify-content:center;align-items:center;gap:10px;padding:6px 20px 12px;border-top:1px solid var(--line);flex-shrink:0;background:#D9E7FF}
-.mode-btn{font-size:12px;font-weight:700;letter-spacing:0.3px;cursor:pointer;padding:10px 22px;border:none;border-radius:14px;transition:all 0.2s;font-family:inherit;background:#7ED9A8;color:#0D5C33}
+.mode-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 14px 12px;border-top:1px solid var(--line);flex-shrink:0;background:#D9E7FF}
+.mode-btn{font-size:12px;font-weight:700;letter-spacing:0.3px;cursor:pointer;padding:10px 20px;border:none;border-radius:14px;transition:all 0.2s;font-family:inherit;background:#7ED9A8;color:#0D5C33}
 .mode-btn.active-exchange{background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:white;box-shadow:0 4px 14px rgba(74,108,247,0.3)}
 .mode-btn.active-learn{background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:white;box-shadow:0 4px 14px rgba(74,108,247,0.3)}
 .mode-btn.active-plus{background:linear-gradient(135deg,var(--blue),var(--blue-dark));color:white;box-shadow:0 4px 14px rgba(74,108,247,0.3)}
@@ -182,18 +182,15 @@ input:focus{border-color:var(--blue)}
 
 <!-- TOP BAR -->
 <div class="top-bar" id="top-bar">
-  <div id="solo-top-flags" style="display:none;gap:0;align-items:center">
-    <button id="solo-flag-a-small" onclick="openLangPicker('from')" style="background:none;border:none;font-size:26px;cursor:pointer;padding:2px 4px;line-height:1">🏳️</button>
-    <button id="swap-langs-btn" onclick="swapTopLangs()" title="⇄" style="background:none;border:none;font-size:20px;color:var(--text,#555);cursor:pointer;padding:2px 0;line-height:1">⇄</button>
-    <button id="solo-flag-b-small" onclick="openLangPicker('to')" style="background:none;border:none;font-size:26px;cursor:pointer;padding:2px 4px;line-height:1">🏳️</button>
-  </div>
-  <div style="flex:1"></div>
-  <div style="display:flex;gap:4px;align-items:center">
+  <div id="top-left-group" style="display:flex;gap:4px;align-items:center;justify-content:flex-start">
     <button class="info-card-top" id="pdf-top-icon" style="background:none;padding:0;overflow:hidden" onclick="openPdfEntry()" title="Bibliothèque de textes"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#F0E8FF"/><rect x="6" y="21" width="22" height="6" rx="1.6" fill="#F4511E"/><rect x="8" y="22.6" width="18" height="1.2" fill="#FFD2C4"/><rect x="8" y="14.5" width="19" height="6" rx="1.6" fill="#1E88E5"/><rect x="10" y="16.1" width="15" height="1.2" fill="#BBDEFB"/><rect x="5.5" y="8" width="20" height="6" rx="1.6" fill="#43A047" transform="rotate(-5 15 11)"/><rect x="7.5" y="9.7" width="16" height="1.2" fill="#C8E6C9" transform="rotate(-5 15 11)"/></svg></button>
     <button class="info-card-top" id="audio-top-icon" style="background:#FFE9CC;color:#B36A00" onclick="openAudioEntry()">🎧</button>
     <button class="info-card-top" id="video-top-icon" style="background:none;padding:0;overflow:hidden" onclick="openVideoEntry()" title="Inventaire des vidéos"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#FFE6EC"/><rect x="6" y="14" width="22" height="13" rx="2.2" fill="#2B2F77"/><path d="M13.5 17v7l6-3.5z" fill="#FFC107"/><g transform="rotate(-10 6 14)"><rect x="6" y="8.2" width="22" height="5" rx="1.4" fill="#2B2F77"/><path d="M9 8.2l3 5h3.4l-3-5zM15.4 8.2l3 5h3.4l-3-5zM21.8 8.2l3 5h3l-1.6-5z" fill="#FF3D5A"/><path d="M12 8.2l3 5M18.4 8.2l3 5" stroke="#FFC107" stroke-width="0" /></g></svg></button>
+    <button class="info-card-top" id="games-top-icon" style="background:none;padding:0;overflow:hidden" onclick="openGamesEntry()" title="Bibliothèque de jeux"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><rect width="34" height="34" rx="11" fill="#E3F6EA"/><path d="M10.5 11.5h13c3.2 0 5.2 3.4 5.7 7.6.4 3.3-.9 5.9-3.2 5.9-1.9 0-2.9-1.7-4.2-3.1H12.2c-1.3 1.4-2.3 3.1-4.2 3.1-2.3 0-3.6-2.6-3.2-5.9.5-4.2 2.5-7.6 5.7-7.6z" fill="#6A4FC2"/><path d="M11 15.2v4.6M8.7 17.5h4.6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><circle cx="23.6" cy="15.6" r="1.5" fill="#29B6F6"/><circle cx="26.2" cy="17.8" r="1.5" fill="#FFC107"/><circle cx="23.6" cy="20" r="1.5" fill="#4CAF50"/><circle cx="21" cy="17.8" r="1.5" fill="#F44336"/></svg></button>
     <button class="info-card-top" id="mp3-import-top-icon" style="background:#FDE6E6;padding:0" onclick="soloOpenMp3Picker()" title="Importer un enregistrement audio ou un document PDF"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v8h4.2L12 20.2 4.8 11H9z" fill="#D20000" stroke="#D20000" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
     <input type="file" id="mp3-import-input" accept="audio/*,application/pdf,.pdf" style="display:none" onchange="soloMp3FileSelected(event)">
+  </div>
+  <div id="top-right-group" style="display:flex;gap:4px;align-items:center;justify-content:flex-end">
     <button class="info-card-top" id="info-top-icon" style="background:none;padding:0;overflow:hidden" onclick="togglePlusPresentation()" title="Présentation"><svg width="34" height="34" aria-hidden="true" style="display:block" viewBox="0 0 34 34"><defs><linearGradient id="iB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A4BB5"/><stop offset="1" stop-color="#C026D3"/></linearGradient></defs><rect width="34" height="34" rx="11" fill="#E8EEFF"/><path d="M10.5 8.5h13v3.2h-4.4v10.6h4.4v3.2h-13v-3.2h4.4V11.7h-4.4z" fill="url(#iB)"/><circle cx="26.5" cy="8" r="2.6" fill="#FF9800"/></svg></button>
     <button class="setup-card-top" id="settings-top-icon" onclick="showOv('ov-setup');refreshAccountUI()">⚙</button>
   </div>
@@ -451,6 +448,16 @@ input:focus{border-color:var(--blue)}
   <div id="video-main-list" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;flex:1;min-height:0"></div>
 </div>
 
+<!-- ÉCRAN JEUX (accessible depuis n'importe quel mode) -->
+<div id="games-main-screen" style="display:none;flex:1;flex-direction:column;overflow:hidden;min-height:0;position:relative;background:#E3F6EA;padding:12px;box-sizing:border-box">
+  <div id="games-inventory-title" style="flex-shrink:0;text-align:center;font-size:16px;font-weight:700;color:var(--text);margin-bottom:10px"></div>
+  <div style="flex-shrink:0">
+    <select id="games-main-filter-lang" onchange="renderGamesList()" style="width:100%;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-family:inherit;background:#fff;margin-bottom:6px"></select>
+    <select id="games-main-filter-cat" onchange="renderGamesList()" style="width:100%;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-family:inherit;background:#fff;margin-bottom:8px"></select>
+  </div>
+  <div id="games-main-list" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;flex:1;min-height:0"></div>
+</div>
+
 <!-- ÉCRAN BIBLIOTHÈQUE PDF (accessible depuis n'importe quel mode) -->
 <div id="pdf-main-screen" style="display:none;flex:1;flex-direction:column;overflow:hidden;min-height:0;position:relative;background:#CFE1FF;padding:12px;box-sizing:border-box">
   <div id="pdf-main-list-view" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden">
@@ -502,8 +509,15 @@ input:focus{border-color:var(--blue)}
 
 <!-- MODE BAR -->
 <div class="mode-bar" id="mode-bar" style="position:relative;z-index:65">
-  <button class="mode-btn" id="btn-exchange" onclick="showPlusScreen()">DUO</button>
-  <button class="mode-btn" id="btn-learn" onclick="setMode('learn')">SOLO</button>
+  <div id="solo-top-flags" style="display:flex;gap:0;align-items:center;flex-shrink:0">
+    <button id="solo-flag-a-small" onclick="openLangPicker('from')" style="background:none;border:none;font-size:26px;cursor:pointer;padding:2px 4px;line-height:1">🏳️</button>
+    <button id="swap-langs-btn" onclick="swapTopLangs()" title="⇄" style="background:none;border:none;font-size:20px;color:var(--text,#555);cursor:pointer;padding:2px 0;line-height:1">⇄</button>
+    <button id="solo-flag-b-small" onclick="openLangPicker('to')" style="background:none;border:none;font-size:26px;cursor:pointer;padding:2px 4px;line-height:1">🏳️</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
+    <button class="mode-btn" id="btn-exchange" onclick="showPlusScreen()">DUO</button>
+    <button class="mode-btn" id="btn-learn" onclick="setMode('learn')">SOLO</button>
+  </div>
 </div>
 <div class="nav-spacer" id="nav-spacer"></div>
 <div class="toast" id="toast"></div>
@@ -636,6 +650,12 @@ input:focus{border-color:var(--blue)}
         <button class="setting-btn" style="background:linear-gradient(135deg,#F0566E,#C0002A);margin-bottom:8px" onclick="openVideoLibrary()">🗂️ Gérer les vidéos</button>
         <button class="setting-btn" style="background:linear-gradient(135deg,#5B8DEF,#3B6FE0);margin-bottom:8px" onclick="openPublishVideo()">📤 Publier une vidéo</button>
         <button class="setting-btn" style="background:linear-gradient(135deg,#E0A030,#B87D1A)" onclick="openManageCategories('video')">🏷️ Gérer les catégories</button>
+      </div>
+      <div class="setting-row" style="background:#DDF4E4;border-radius:12px;padding:12px;margin-top:14px;text-align:center">
+        <div class="setting-label" style="text-align:center">🎮 Jeux Makedoo</div>
+        <button class="setting-btn" style="background:linear-gradient(135deg,#3FBF7F,#1E8F5A);margin-bottom:8px" onclick="openGamesEntry()">🗂️ Gérer les jeux</button>
+        <button class="setting-btn" style="background:linear-gradient(135deg,#5B8DEF,#3B6FE0);margin-bottom:8px" onclick="openGameForm()">📤 Publier un jeu</button>
+        <button class="setting-btn" style="background:linear-gradient(135deg,#E0A030,#B87D1A)" onclick="openManageCategories('games')">🏷️ Gérer les catégories</button>
       </div>
       <div class="setting-row" style="background:#E3D9FF;border-radius:12px;padding:12px;margin-top:14px;text-align:center">
         <div class="setting-label" style="text-align:center">📚 Bibliothèque de textes (PDF)</div>
@@ -1235,6 +1255,57 @@ input:focus{border-color:var(--blue)}
     </div>
     <button class="setting-btn" onclick="confirmEditItem()">💾 Enregistrer</button>
     <div id="edit-item-status" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center"></div>
+  </div>
+</div>
+
+<div id="game-viewer" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;z-index:9100;background:#111;flex-direction:column;overflow:hidden">
+  <div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px 6px;background:#D9F2E1;border-bottom:1px solid #B8DFC5;flex-shrink:0">
+    <button class="cs-btn" onclick="closeGameViewer()" style="flex-shrink:0">← <span id="game-viewer-back">Retour</span></button>
+    <div id="game-viewer-title" style="flex:1;font-weight:800;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center"></div>
+    <a id="game-viewer-ext" href="#" target="_blank" rel="noopener" class="cs-btn" style="flex-shrink:0;text-decoration:none;font-size:13px" title="Ouvrir dans un onglet">↗</a>
+    <button class="cs-btn" onclick="closeGameViewer()" style="flex-shrink:0;font-size:15px;font-weight:800" aria-label="Fermer">✕</button>
+  </div>
+  <iframe id="game-viewer-frame" style="flex:1;min-height:0;width:100%;border:none;background:#fff" src="about:blank" allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope" allowfullscreen></iframe>
+</div>
+
+<div class="overlay" id="ov-game-form" style="display:none">
+  <div class="overlay-card" style="max-height:85vh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch">
+    <button class="overlay-close" onclick="hideOv('ov-game-form')">×</button>
+    <div class="overlay-title" id="game-form-title">🎮 Publier un jeu</div>
+    <div class="setting-row">
+      <div class="setting-label">Titre</div>
+      <input type="text" id="game-form-name" placeholder="Loterie">
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">▶ Lien pour jouer en ligne</div>
+      <input type="url" id="game-form-play" placeholder="https://… (fichier .html)">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">Laisser vide si le jeu ne fonctionne pas en ligne</div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">⬇ Lien de téléchargement</div>
+      <input type="url" id="game-form-download" placeholder="https://… (.html ou .zip)">
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">Pour un fichier .html unique, mettre le même lien que ci-dessus</div>
+      <button type="button" class="cs-btn" style="margin-top:6px;font-size:11px" onclick="document.getElementById('game-form-download').value=document.getElementById('game-form-play').value">⬇ = même lien que « jouer »</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">🖼️ Lien de la vignette (image)</div>
+      <input type="url" id="game-form-thumb" placeholder="https://… (.jpg, .png)">
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">Langue</div>
+      <select id="game-form-lang" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:14px;font-family:inherit"></select>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">Catégorie</div>
+      <select id="game-form-category-select" onchange="onGameFormCategoryChange()" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--border);font-size:14px;font-family:inherit"><option value="">Chargement…</option></select>
+      <input type="text" id="game-form-category-new" placeholder="Nouvelle catégorie (ex: hasard)" style="margin-top:6px;display:none">
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">Code PIN</div>
+      <input type="password" id="game-form-pin" placeholder="Code PIN">
+    </div>
+    <button class="setting-btn" onclick="confirmGameForm()">💾 Enregistrer</button>
+    <div id="game-form-status" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center"></div>
   </div>
 </div>
 
@@ -3663,7 +3734,7 @@ async function openAudioEntry(){
   if(mainLayoutEl)mainLayoutEl.style.display='none';
   const pdfScreen=document.getElementById('pdf-main-screen');
   if(pdfScreen){pdfScreen.style.display='none';document.getElementById('pdf-reader-frame').src='';}
-  const vs=document.getElementById('video-main-screen');if(vs)vs.style.display='none';
+  const vs=document.getElementById('video-main-screen');if(vs)vs.style.display='none';const gsc=document.getElementById('games-main-screen');if(gsc)gsc.style.display='none';
   const audioScreen=document.getElementById('audio-main-screen');
   audioScreen.style.display='flex';
   document.getElementById('audio-main-filter-type').value='';
@@ -3903,6 +3974,212 @@ function closeSyncReader(){
 }
 function closeSyncReaderUI(){document.getElementById('sync-reader').style.display='none';}
 
+
+// ── Bibliothèque de jeux HTML ─────────────────────────────────────
+let gamesLibCache=[];
+let gameFormEditId=null;
+let gameViewerHistory=false;
+const GAME_TXT={
+  fr:{title:'Jeux',play:'Jouer',dl:'Télécharger',back:'Retour',none:'Aucun jeu pour le moment',onlineOnly:'en ligne',offline:'à télécharger',confirmDel:'Supprimer cette fiche du catalogue ?\n(le fichier du jeu n\'est pas supprimé)'},
+  en:{title:'Games',play:'Play',dl:'Download',back:'Back',none:'No games yet',onlineOnly:'online',offline:'download',confirmDel:'Remove this entry from the catalogue?\n(the game file itself is not deleted)'},
+  mk:{title:'Игри',play:'Играј',dl:'Преземи',back:'Назад',none:'Сè уште нема игри',onlineOnly:'онлајн',offline:'за преземање',confirmDel:'Да се отстрани од каталогот?'},
+  es:{title:'Juegos',play:'Jugar',dl:'Descargar',back:'Volver',none:'Aún no hay juegos',onlineOnly:'en línea',offline:'descarga',confirmDel:'¿Quitar esta ficha del catálogo?'},
+  de:{title:'Spiele',play:'Spielen',dl:'Herunterladen',back:'Zurück',none:'Noch keine Spiele',onlineOnly:'online',offline:'Download',confirmDel:'Eintrag aus dem Katalog entfernen?'},
+  it:{title:'Giochi',play:'Gioca',dl:'Scarica',back:'Indietro',none:'Nessun gioco per ora',onlineOnly:'online',offline:'download',confirmDel:'Rimuovere questa scheda dal catalogo?'}
+};
+function gt(k){return ((GAME_TXT[S.uiLang]||GAME_TXT.en)[k])||GAME_TXT.en[k]||k;}
+const gEsc=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const gSafeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
+
+async function openGamesEntry(){
+  if(!checkAccessOrBlock())return;
+  if(isConversationOpen())return;
+  hideOv('ov-setup');
+  const pres=document.getElementById('plus-presentation');
+  if(pres&&pres.style.display==='flex')pres.style.display='none';
+  const welcomeIntroG=document.getElementById('welcome-intro');
+  if(welcomeIntroG&&welcomeIntroG.style.display==='flex')welcomeIntroG.style.display='none';
+  const mainLayoutEl=document.getElementById('main-layout-el');
+  document.getElementById('plus-screen').style.display='none';
+  if(mainLayoutEl)mainLayoutEl.style.display='none';
+  const pdfScreen=document.getElementById('pdf-main-screen');
+  if(pdfScreen){pdfScreen.style.display='none';document.getElementById('pdf-reader-frame').src='';}
+  const audioScreen=document.getElementById('audio-main-screen');
+  if(audioScreen){
+    const player=document.getElementById('audio-main-player');
+    if(player){player.pause();player.src='';}
+    audioScreen.style.display='none';
+  }
+  const vsc=document.getElementById('video-main-screen');if(vsc)vsc.style.display='none';
+  document.getElementById('games-main-screen').style.display='flex';
+  document.getElementById('games-inventory-title').textContent='🎮 '+gt('title');
+  const langSel=document.getElementById('games-main-filter-lang');
+  langSel.innerHTML=langOptionsHtml(t('allLangsOpt')||'Toutes langues');
+  langSel.value='';
+  const listEl=document.getElementById('games-main-list');
+  listEl.innerHTML='<div style="text-align:center;color:var(--muted);font-size:13px">'+t('loadingDots')+'</div>';
+  try{
+    const res=await fetch(API_BASE+'/games-manifest');
+    const data=await res.json();
+    gamesLibCache=data.games||[];
+    const cats=[...new Set(gamesLibCache.map(g=>g.category))].sort();
+    const catSel=document.getElementById('games-main-filter-cat');
+    catSel.innerHTML='<option value="">'+(t('allCatsOpt')||'Toutes catégories')+'</option>'+cats.map(c=>'<option value="'+gEsc(c)+'">'+gEsc(c)+'</option>').join('');
+    renderGamesList();
+  }catch(e){
+    listEl.innerHTML='<div style="text-align:center;color:var(--red-text);font-size:13px">'+t('loadError')+'</div>';
+  }
+}
+
+function renderGamesList(){
+  const listEl=document.getElementById('games-main-list');
+  const langFilter=document.getElementById('games-main-filter-lang').value;
+  const catFilter=document.getElementById('games-main-filter-cat').value;
+  const flags={};LANGS.forEach(l=>flags[l.code]=l.flag);
+  let games=gamesLibCache;
+  if(langFilter)games=games.filter(g=>g.lang===langFilter);
+  if(catFilter)games=games.filter(g=>g.category===catFilter);
+  const byCategory={};
+  sortCatalog(games).forEach(g=>{(byCategory[g.category]=byCategory[g.category]||[]).push(g);});
+  const admin=!!S.adminUnlocked;
+  listEl.innerHTML=Object.keys(byCategory).map(cat=>
+    '<div style="font-weight:800;font-size:13px;margin-top:8px;text-transform:capitalize">'+gEsc(cat)+'</div>'
+    +byCategory[cat].map(g=>{
+      const th=gSafeUrl(g.thumbUrl);
+      const hasPlay=!!gSafeUrl(g.playUrl),hasDl=!!gSafeUrl(g.downloadUrl);
+      return '<div class="game-card" style="display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:8px">'
+        +'<div style="width:72px;height:72px;flex-shrink:0;border-radius:10px;background:#D9F2E1;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px">'
+        +(th?'<img src="'+gEsc(th)+'" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.parentNode.textContent=\'🎮\'">':'🎮')
+        +'</div>'
+        +'<div style="flex:1;min-width:0">'
+        +'<div style="font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis">'+(flags[g.lang]||'🏳️')+' '+gEsc(g.title)+'</div>'
+        +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
+        +(hasPlay?'<button class="cs-btn" style="background:#2E9E62;color:#fff;font-weight:800" onclick="playGameById(\''+gEsc(g.id)+'\')">▶ '+gEsc(gt('play'))+'</button>':'')
+        +(hasDl?'<button class="cs-btn" onclick="downloadGameById(\''+gEsc(g.id)+'\')">⬇ '+gEsc(gt('dl'))+'</button>':'')
+        +(admin?'<button class="cs-btn" style="padding:4px 8px;font-size:11px" onclick="openGameForm(\''+gEsc(g.id)+'\')">✏️</button><button class="cs-btn" style="padding:4px 8px;font-size:11px;background:#FFE0E3;color:#C0002A" onclick="confirmDeleteGame(\''+gEsc(g.id)+'\')">🗑</button>':'')
+        +'</div></div></div>';
+    }).join('')
+  ).join('')||'<div style="text-align:center;color:var(--muted);font-size:13px">'+gEsc(gt('none'))+'</div>';
+}
+
+function playGameById(id){
+  const g=gamesLibCache.find(x=>x.id===id);
+  const url=g&&gSafeUrl(g.playUrl);
+  if(!url)return;
+  const frame=document.getElementById('game-viewer-frame');
+  // Même origine que Makedoo : pas de allow-same-origin (sinon le jeu accéderait aux données de l'application)
+  let sameOrigin=false;
+  try{sameOrigin=new URL(url,location.href).origin===location.origin;}catch(e){}
+  frame.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads'+(sameOrigin?'':' allow-same-origin'));
+  document.getElementById('game-viewer-title').textContent=g.title||'';
+  document.getElementById('game-viewer-back').textContent=gt('back');
+  document.getElementById('game-viewer-ext').href=url;
+  frame.src=url;
+  document.getElementById('game-viewer').style.display='flex';
+  try{history.pushState({mkReader:'game'},'');gameViewerHistory=true;}catch(e){}
+}
+function closeGameViewer(){
+  if(gameViewerHistory){history.back();return;}
+  closeGameViewerUI();
+}
+function closeGameViewerUI(){
+  const frame=document.getElementById('game-viewer-frame');
+  if(frame)frame.src='about:blank';
+  const gv=document.getElementById('game-viewer');
+  if(gv)gv.style.display='none';
+}
+window.addEventListener('popstate',function(){
+  const gv=document.getElementById('game-viewer');
+  if(gameViewerHistory&&gv&&gv.style.display!=='none'){gameViewerHistory=false;closeGameViewerUI();}
+});
+
+function downloadGameById(id){
+  const g=gamesLibCache.find(x=>x.id===id);
+  const url=g&&gSafeUrl(g.downloadUrl);
+  if(!url)return;
+  const a=document.createElement('a');
+  a.href=url;a.target='_blank';a.rel='noopener';
+  const ext=(url.split('?')[0].match(/\.(html?|zip)$/i)||[''])[0];
+  a.download=(g.title||'jeu').replace(/[^\w\-]+/g,'_')+(ext||'.html');
+  document.body.appendChild(a);a.click();a.remove();
+}
+
+async function openGameForm(id){
+  gameFormEditId=id||null;
+  const g=id?gamesLibCache.find(x=>x.id===id):null;
+  document.getElementById('game-form-title').textContent=g?'✏️ Modifier le jeu':'🎮 Publier un jeu';
+  document.getElementById('game-form-name').value=g?g.title:'';
+  document.getElementById('game-form-play').value=g?(g.playUrl||''):'';
+  document.getElementById('game-form-download').value=g?(g.downloadUrl||''):'';
+  document.getElementById('game-form-thumb').value=g?(g.thumbUrl||''):'';
+  document.getElementById('game-form-pin').value='';
+  document.getElementById('game-form-status').textContent='';
+  document.getElementById('game-form-category-new').value='';
+  const langSel=document.getElementById('game-form-lang');
+  langSel.innerHTML=langOptionsHtml('');
+  langSel.value=g?(g.lang||'fr'):(S.uiLang||'fr');
+  hideOv('ov-setup');
+  showOv('ov-game-form');
+  const sel=document.getElementById('game-form-category-select');
+  sel.innerHTML='<option value="">Chargement…</option>';
+  let cats=[];
+  try{
+    const res=await fetch(API_BASE+'/games-categories');
+    cats=(await res.json()).categories||[];
+  }catch(e){}
+  if(g&&g.category&&!cats.includes(g.category))cats.push(g.category);
+  cats.sort();
+  sel.innerHTML=cats.map(c=>'<option value="'+gEsc(c)+'">'+gEsc(c)+'</option>').join('')+'<option value="__new__">➕ Nouvelle catégorie…</option>';
+  sel.value=g&&g.category?g.category:(cats[0]||'__new__');
+  onGameFormCategoryChange();
+}
+function onGameFormCategoryChange(){
+  const sel=document.getElementById('game-form-category-select');
+  document.getElementById('game-form-category-new').style.display=sel.value==='__new__'?'block':'none';
+}
+async function confirmGameForm(){
+  const statusEl=document.getElementById('game-form-status');
+  const bad=m=>{statusEl.textContent='❌ '+m;statusEl.style.color='var(--red-text)';};
+  const title=document.getElementById('game-form-name').value.trim();
+  const playUrl=document.getElementById('game-form-play').value.trim();
+  const downloadUrl=document.getElementById('game-form-download').value.trim();
+  const thumbUrl=document.getElementById('game-form-thumb').value.trim();
+  const lang=document.getElementById('game-form-lang').value;
+  const sel=document.getElementById('game-form-category-select');
+  const category=sel.value==='__new__'?document.getElementById('game-form-category-new').value.trim():sel.value;
+  const pin=document.getElementById('game-form-pin').value.trim();
+  if(!title||!category)return bad('Titre et catégorie requis');
+  if(!playUrl&&!downloadUrl)return bad('Au moins un lien : jouer ou télécharger');
+  if(!pin)return bad('Code PIN requis');
+  statusEl.textContent='⏳ …';statusEl.style.color='var(--muted)';
+  try{
+    const body={title,lang,category,playUrl,downloadUrl,thumbUrl,pin};
+    if(gameFormEditId)body.id=gameFormEditId;
+    const res=await fetch(API_BASE+(gameFormEditId?'/game-update':'/publish-game'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await res.json();
+    if(!res.ok)return bad(data.error||'Erreur');
+    statusEl.textContent='✅ Enregistré';statusEl.style.color='var(--green-text)';
+    showToast('🎮 '+title);
+    setTimeout(()=>hideOv('ov-game-form'),700);
+    const gs=document.getElementById('games-main-screen');
+    if(gs&&gs.style.display==='flex')openGamesEntry();
+  }catch(e){bad('Erreur de connexion');}
+}
+async function confirmDeleteGame(id){
+  const g=gamesLibCache.find(x=>x.id===id);
+  if(!g)return;
+  if(!confirm('"'+g.title+'"\n'+gt('confirmDel')))return;
+  const pin=(prompt('Code PIN')||'').trim();
+  if(!pin)return;
+  try{
+    const res=await fetch(API_BASE+'/game-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pin})});
+    const data=await res.json();
+    if(!res.ok){showToast('❌ '+(data.error||'Erreur'));return;}
+    showToast('✅ '+g.title);
+    openGamesEntry();
+  }catch(e){showToast('❌ '+t('loadError'));}
+}
+
 function playAudioMainTrack(url,title,isRetry){
   const player=document.getElementById('audio-main-player');
   const host=(function(){try{return new URL(url,location.href).host;}catch(e){return '';}})();
@@ -3950,7 +4227,7 @@ async function openPdfEntry(){
   const mainLayoutEl=document.getElementById('main-layout-el');
   if(mainLayoutEl)mainLayoutEl.style.display='none';
   document.getElementById('audio-main-screen').style.display='none';
-  const vs=document.getElementById('video-main-screen');if(vs)vs.style.display='none';
+  const vs=document.getElementById('video-main-screen');if(vs)vs.style.display='none';const gsc=document.getElementById('games-main-screen');if(gsc)gsc.style.display='none';
   const pdfScreen=document.getElementById('pdf-main-screen');
   pdfScreen.style.display='flex';
   updateAmazonBooksBtn();
@@ -4189,7 +4466,7 @@ function categoriesDeleteEndpoint(){return '/'+manageCategoriesKind+'-category-d
 
 async function openManageCategories(kind){
   manageCategoriesKind=kind;
-  document.getElementById('manage-categories-title').textContent=kind==='audio'?'🏷️ Catégories audio':(kind==='video'?'🏷️ Catégories vidéo':'🏷️ Catégories des textes');
+  document.getElementById('manage-categories-title').textContent=kind==='audio'?'🏷️ Catégories audio':(kind==='video'?'🏷️ Catégories vidéo':(kind==='games'?'🏷️ Catégories des jeux':'🏷️ Catégories des textes'));
   document.getElementById('new-category-name').value='';
   document.getElementById('manage-categories-pin').value='';
   document.getElementById('manage-categories-status').textContent='';
@@ -4566,9 +4843,12 @@ function langOptionsHtml(allLabel){
 let videoMainScreenPrevious=null;
 
 function closeVideoScreenIfOpen(){
+  const gs=document.getElementById('games-main-screen');
+  let closed=false;
+  if(gs&&gs.style.display==='flex'){gs.style.display='none';closed=true;}
   const vs=document.getElementById('video-main-screen');
   if(vs&&vs.style.display==='flex'){vs.style.display='none';return true;}
-  return false;
+  return closed;
 }
 
 // Inventaire des vidéos (comme l'inventaire des textes et des audios) : lecture seule, sans gestion
@@ -4592,6 +4872,7 @@ async function openVideoEntry(){
     if(player){player.pause();player.src='';}
     audioScreen.style.display='none';
   }
+  const gscV=document.getElementById('games-main-screen');if(gscV)gscV.style.display='none';
   document.getElementById('video-main-screen').style.display='flex';
   document.getElementById('video-inventory-title').textContent='🎬 '+t('videoInventoryTitle');
   const langSel=document.getElementById('video-main-filter-lang');
