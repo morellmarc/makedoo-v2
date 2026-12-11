@@ -662,7 +662,7 @@ input:focus{border-color:var(--blue)}
       </div>
       <div class="setting-row" style="background:#DDF4E4;border-radius:12px;padding:12px;margin-top:14px;text-align:center">
         <div class="setting-label" style="text-align:center">🎮 Jeux Makedoo</div>
-        <button class="setting-btn" style="background:linear-gradient(135deg,#3FBF7F,#1E8F5A);margin-bottom:8px" onclick="openGamesEntry()">🗂️ Gérer les jeux</button>
+        <button class="setting-btn" style="background:linear-gradient(135deg,#3FBF7F,#1E8F5A);margin-bottom:8px" onclick="openGamesLibrary()">🗂️ Gérer les jeux</button>
         <button class="setting-btn" style="background:linear-gradient(135deg,#5B8DEF,#3B6FE0);margin-bottom:8px" onclick="openGameForm()">📤 Publier un jeu</button>
         <button class="setting-btn" style="background:linear-gradient(135deg,#E0A030,#B87D1A)" onclick="openManageCategories('games')">🏷️ Gérer les catégories</button>
       </div>
@@ -1264,6 +1264,23 @@ input:focus{border-color:var(--blue)}
     </div>
     <button class="setting-btn" onclick="confirmEditItem()">💾 Enregistrer</button>
     <div id="edit-item-status" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center"></div>
+  </div>
+</div>
+
+<div class="overlay" id="ov-games-library" style="display:none">
+  <div class="overlay-card" style="max-height:80vh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch">
+    <button class="overlay-close" onclick="hideOv('ov-games-library')">×</button>
+    <div class="overlay-title">🎮 <span id="games-lib-title">Inventaire des jeux</span></div>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <select id="games-lib-filter-lang" onchange="renderGamesLibraryList()" style="flex:1;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-family:inherit"></select>
+      <select id="games-lib-filter-cat" onchange="renderGamesLibraryList()" style="flex:1;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-family:inherit"></select>
+    </div>
+    <div id="games-lib-list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
+      <div class="setting-label">Code PIN (pour supprimer)</div>
+      <input type="password" id="games-lib-pin" placeholder="Code PIN" style="margin-bottom:6px">
+      <div id="games-lib-status" style="font-size:12px;color:var(--muted);text-align:center"></div>
+    </div>
   </div>
 </div>
 
@@ -4040,7 +4057,6 @@ function renderGamesList(){
   if(catFilter)games=games.filter(g=>g.category===catFilter);
   const byCategory={};
   sortCatalog(games).forEach(g=>{(byCategory[g.category]=byCategory[g.category]||[]).push(g);});
-  const admin=!!S.adminUnlocked;
   listEl.innerHTML=Object.keys(byCategory).map(cat=>
     '<div style="font-weight:800;font-size:13px;margin-top:8px;text-transform:capitalize">'+gEsc(cat)+'</div>'
     +byCategory[cat].map(g=>{
@@ -4055,7 +4071,6 @@ function renderGamesList(){
         +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
         +(hasPlay?'<button class="cs-btn" style="background:#2E9E62;color:#fff;font-weight:800" onclick="playGameById(\''+gEsc(g.id)+'\')">▶ '+gEsc(gt('play'))+'</button>':'')
         +(hasDl?'<button class="cs-btn" onclick="downloadGameById(\''+gEsc(g.id)+'\')">⬇ '+gEsc(gt('dl'))+'</button>':'')
-        +(admin?'<button class="cs-btn" style="padding:4px 8px;font-size:11px" onclick="openGameForm(\''+gEsc(g.id)+'\')">✏️</button><button class="cs-btn" style="padding:4px 8px;font-size:11px;background:#FFE0E3;color:#C0002A" onclick="confirmDeleteGame(\''+gEsc(g.id)+'\')">🗑</button>':'')
         +'</div></div></div>';
     }).join('')
   ).join('')||'<div style="text-align:center;color:var(--muted);font-size:13px">'+gEsc(gt('none'))+'</div>';
@@ -4103,6 +4118,53 @@ function downloadGameById(id){
   document.body.appendChild(a);a.click();a.remove();
 }
 
+
+async function openGamesLibrary(){
+  hideOv('ov-setup');
+  showOv('ov-games-library');
+  document.getElementById('games-lib-title').textContent=gt('title');
+  document.getElementById('games-lib-status').textContent='';
+  const langSel=document.getElementById('games-lib-filter-lang');
+  const prevLang=langSel.value;
+  langSel.innerHTML=langOptionsHtml(t('allLangsOpt')||'Toutes langues');
+  langSel.value=prevLang;
+  const listEl=document.getElementById('games-lib-list');
+  listEl.innerHTML='<div style="text-align:center;color:var(--muted);font-size:13px">'+t('loadingDots')+'</div>';
+  try{
+    const res=await fetch(API_BASE+'/games-manifest');
+    gamesLibCache=(await res.json()).games||[];
+    const cats=[...new Set(gamesLibCache.map(g=>g.category))].sort();
+    const catSel=document.getElementById('games-lib-filter-cat');
+    const prevCat=catSel.value;
+    catSel.innerHTML='<option value="">'+(t('allCatsOpt')||'Toutes catégories')+'</option>'+cats.map(c=>'<option value="'+gEsc(c)+'">'+gEsc(c)+'</option>').join('');
+    catSel.value=cats.includes(prevCat)?prevCat:'';
+    renderGamesLibraryList();
+  }catch(e){
+    listEl.innerHTML='<div style="text-align:center;color:var(--red-text);font-size:13px">'+t('loadError')+'</div>';
+  }
+}
+function renderGamesLibraryList(){
+  const listEl=document.getElementById('games-lib-list');
+  const langFilter=document.getElementById('games-lib-filter-lang').value;
+  const catFilter=document.getElementById('games-lib-filter-cat').value;
+  const flags={};LANGS.forEach(l=>flags[l.code]=l.flag);
+  let games=gamesLibCache;
+  if(langFilter)games=games.filter(g=>g.lang===langFilter);
+  if(catFilter)games=games.filter(g=>g.category===catFilter);
+  const byCategory={};
+  sortCatalog(games).forEach(g=>{(byCategory[g.category]=byCategory[g.category]||[]).push(g);});
+  listEl.innerHTML=Object.keys(byCategory).map(cat=>
+    '<div style="font-weight:800;font-size:13px;margin-top:8px;text-transform:capitalize">'+gEsc(cat)+'</div>'
+    +byCategory[cat].map(g=>
+      '<div style="display:flex;align-items:center;gap:6px">'
+      +'<div class="cs-btn" style="flex:1;text-align:left;display:flex;align-items:center;gap:8px;min-width:0"><span>🎮</span><span>'+(flags[g.lang]||'🏳️')+'</span><span style="overflow:hidden;text-overflow:ellipsis">'+gEsc(g.title)+'</span></div>'
+      +'<button class="cs-btn" style="padding:4px 8px;font-size:11px" onclick="openGameForm(\''+gEsc(g.id)+'\')">✏️</button>'
+      +'<button class="cs-btn" style="padding:4px 8px;font-size:11px;background:#FFE0E3;color:#C0002A" onclick="confirmDeleteGame(\''+gEsc(g.id)+'\')">🗑</button>'
+      +'</div>'
+    ).join('')
+  ).join('')||'<div style="text-align:center;color:var(--muted);font-size:13px">'+gEsc(gt('none'))+'</div>';
+}
+
 async function openGameForm(id){
   gameFormEditId=id||null;
   const g=id?gamesLibCache.find(x=>x.id===id):null;
@@ -4111,7 +4173,8 @@ async function openGameForm(id){
   document.getElementById('game-form-play').value=g?(g.playUrl||''):'';
   document.getElementById('game-form-download').value=g?(g.downloadUrl||''):'';
   document.getElementById('game-form-thumb').value=g?(g.thumbUrl||''):'';
-  document.getElementById('game-form-pin').value='';
+  const lp=document.getElementById('games-lib-pin');
+  document.getElementById('game-form-pin').value=(lp&&lp.value)||'';
   document.getElementById('game-form-status').textContent='';
   document.getElementById('game-form-category-new').value='';
   const langSel=document.getElementById('game-form-lang');
@@ -4160,22 +4223,23 @@ async function confirmGameForm(){
     statusEl.textContent='✅ Enregistré';statusEl.style.color='var(--green-text)';
     showToast('🎮 '+title);
     setTimeout(()=>hideOv('ov-game-form'),700);
-    const gs=document.getElementById('games-main-screen');
-    if(gs&&gs.style.display==='flex')openGamesEntry();
+    const gl=document.getElementById('ov-games-library');
+    if(gl&&gl.style.display==='flex')openGamesLibrary();
   }catch(e){bad('Erreur de connexion');}
 }
 async function confirmDeleteGame(id){
   const g=gamesLibCache.find(x=>x.id===id);
   if(!g)return;
   if(!confirm('"'+g.title+'"\n'+gt('confirmDel')))return;
-  const pin=(prompt('Code PIN')||'').trim();
-  if(!pin)return;
+  const st=document.getElementById('games-lib-status');
+  const pin=document.getElementById('games-lib-pin').value.trim();
+  if(!pin){st.textContent='❌ Code PIN requis';st.style.color='var(--red-text)';return;}
   try{
     const res=await fetch(API_BASE+'/game-delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pin})});
     const data=await res.json();
-    if(!res.ok){showToast('❌ '+(data.error||'Erreur'));return;}
-    showToast('✅ '+g.title);
-    openGamesEntry();
+    if(!res.ok){st.textContent='❌ '+(data.error||'Erreur');st.style.color='var(--red-text)';return;}
+    await openGamesLibrary();
+    st.textContent='✅ Supprimé';st.style.color='var(--green-text)';
   }catch(e){showToast('❌ '+t('loadError'));}
 }
 
