@@ -229,20 +229,41 @@ a.btn{display:block;text-align:center;text-decoration:none}
     const a = analyseAudio(dv, moov);
     if (a.error === 'noaudio') throw new Error('NOAUDIO');
     if (a.error) throw new Error('UNSUPPORTED:' + (a.codec || a.error));
-    const parts = [];
-    let done = 0;
-    const totalChunks = a.chunks.length;
-    for (let i = 0; i < totalChunks; i++) {
-      const c = a.chunks[i];
-      if (!c.sizes.length) continue;
+    // Lectures EN PARALLÈLE : sur Android chaque File.slice d'un fichier du téléphone a un coût fixe
+    // (dizaines de ms) ; lire les morceaux un par un était très lent. On regroupe aussi les morceaux voisins.
+    const items = a.chunks.filter((c) => c.sizes.length);
+    const groups = [];
+    const GAP = 48 * 1024, MAXG = 4 * 1024 * 1024;
+    for (const c of items) {
       const len = c.sizes.reduce((x, y) => x + y, 0);
-      const src = new Uint8Array(await file.slice(c.offset, c.offset + len).arrayBuffer());
-      const out = new Uint8Array(len + 7 * c.sizes.length);
-      let p = 0, q = 0;
-      for (const sz of c.sizes) { out.set(adtsHeader(a.cfg, sz), q); q += 7; out.set(src.subarray(p, p + sz), q); q += sz; p += sz; }
-      parts.push(out);
-      if (onProgress && (i % 50 === 0 || i === totalChunks - 1)) onProgress((i + 1) / totalChunks);
+      const g = groups[groups.length - 1];
+      if (g && c.offset >= g.end && c.offset - g.end <= GAP && (c.offset + len - g.start) <= MAXG) { g.items.push(c); g.end = c.offset + len; }
+      else groups.push({ start: c.offset, end: c.offset + len, items: [c] });
     }
+    const results = new Array(groups.length);
+    let next = 0, finished = 0;
+    const worker = async () => {
+      while (true) {
+        const gi = next++;
+        if (gi >= groups.length) return;
+        const g = groups[gi];
+        const buf = new Uint8Array(await file.slice(g.start, g.end).arrayBuffer());
+        const outs = [];
+        for (const c of g.items) {
+          let p = c.offset - g.start;
+          const len = c.sizes.reduce((x, y) => x + y, 0);
+          const out = new Uint8Array(len + 7 * c.sizes.length);
+          let q = 0;
+          for (const sz of c.sizes) { out.set(adtsHeader(a.cfg, sz), q); q += 7; out.set(buf.subarray(p, p + sz), q); q += sz; p += sz; }
+          outs.push(out);
+        }
+        results[gi] = outs;
+        finished++;
+        if (onProgress && (finished % 20 === 0 || finished === groups.length)) onProgress(finished / groups.length);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(12, groups.length) }, worker));
+    const parts = [].concat(...results);
     const seconds = a.samples * 1024 / a.cfg.sr;
     return { blob: new Blob(parts, { type: 'audio/aac' }), seconds, sampleRate: a.cfg.sr, channels: a.cfg.ch };
   }
