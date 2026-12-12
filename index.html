@@ -296,7 +296,11 @@ input:focus{border-color:var(--blue)}
         <div class="status-tag waiting" id="status-pill"></div>
         <button class="fin-btn" id="fin-btn" onclick="confirmEnd()"><span id="fin-btn-label">Exit</span></button>
       </div>
-      <button id="solo-conv-btn" class="conv-btn learn-mode" onclick="showLessons()" style="position:absolute;top:34px;left:50%;transform:translateX(-50%)">📋 Sessions</button>
+      <div id="solo-btn-row" style="position:absolute;top:34px;left:8px;right:8px;display:flex;justify-content:center;gap:8px">
+        <button id="solo-conv-btn" class="conv-btn learn-mode" onclick="showLessons()" style="width:min(168px,calc(50% - 4px))">📋 Sessions</button>
+        <button id="solo-files-btn" class="conv-btn learn-mode" onclick="soloOpenMp3Picker()" style="width:min(168px,calc(50% - 4px))" title="Audio / PDF">📥 Fichiers</button>
+        <input type="file" id="mp3-import-input" accept="audio/*,application/pdf,.pdf" style="display:none" onchange="soloMp3FileSelected(event)">
+      </div>
       <div class="action-row" id="conv-action-row" style="position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center"></div>
     </div>
 
@@ -521,8 +525,6 @@ input:focus{border-color:var(--blue)}
     <button id="solo-flag-b-small" onclick="openLangPicker('to')" style="background:none;border:none;font-size:26px;cursor:pointer;padding:2px 4px;line-height:1">🏳️</button>
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
-    <button class="info-card-top" id="mp3-import-top-icon" style="background:#FDE6E6;padding:0" onclick="soloOpenMp3Picker()" title="Importer un enregistrement audio ou un document PDF"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v8h3.7L12 20.2 6.3 11H10z" fill="#D20000" stroke="#D20000" stroke-width="1.3" stroke-linejoin="round"/></svg></button>
-    <input type="file" id="mp3-import-input" accept="audio/*,application/pdf,.pdf" style="display:none" onchange="soloMp3FileSelected(event)">
     <button class="mode-btn" id="btn-exchange" onclick="showPlusScreen()">DUO</button>
     <button class="mode-btn" id="btn-learn" onclick="setMode('learn')">SOLO</button>
   </div>
@@ -2040,8 +2042,8 @@ function renderScreenCore(){
     if(micC)micC.style.opacity='1';
     status.textContent=t('clickTalk');
     const soloFresh=learn&&S.currentExchanges.length===0;
-    const sessBtnEl=document.getElementById('solo-conv-btn');
-    if(sessBtnEl)sessBtnEl.style.display=soloFresh?'block':'none';
+    const sessBtnEl=document.getElementById('solo-btn-row');
+    if(sessBtnEl)sessBtnEl.style.display=soloFresh?'flex':'none';
     const convZoneEl=document.getElementById('conversation-zone-el');
     const soloFlagsEl=document.getElementById('solo-flags-area');
     const zH=soloFresh?'64px':'115px';
@@ -2114,7 +2116,7 @@ function renderScreenCore(){
       if(textPanelEl)textPanelEl.style.top='98px';
       // ZONE BASSE : boutons (pas de bandeau de statut)
       pill.style.display='none';
-      const sessBtnEl2=document.getElementById('solo-conv-btn');
+      const sessBtnEl2=document.getElementById('solo-btn-row');
       if(sessBtnEl2)sessBtnEl2.style.display='none';
       convActions.innerHTML='<button class="action-btn orange" style="padding:6px 12px;font-size:12px" onclick="doSaveLesson()">'+t('save')+'</button><button class="action-btn green solid" style="padding:6px 12px;font-size:12px" onclick="doResume()">'+t('resume')+'</button><button class="action-btn red" style="padding:6px 12px;font-size:12px" onclick="confirmEnd()">'+t('exit')+'</button>';
       const convZone=document.getElementById('conversation-zone-el');
@@ -2145,7 +2147,7 @@ function renderScreenCore(){
     // Screen 3 only used for learn save dialog now
     if(learn){
       pill.className='status-tag warning';pill.textContent=t('lessonEnded');
-      const sessBtnEl3=document.getElementById('solo-conv-btn');
+      const sessBtnEl3=document.getElementById('solo-btn-row');
       if(sessBtnEl3)sessBtnEl3.style.display='none';
       convActions.innerHTML='<button class="action-btn orange" onclick="doSaveLesson()">'+t('save')+'</button><button class="action-btn green solid" onclick="doResume()">'+t('resume')+'</button><button class="action-btn red" onclick="confirmEnd()">'+t('exit')+'</button>';
     }
@@ -6346,6 +6348,9 @@ function updateUILabels(){
   if(convBtn)convBtn.textContent='📋 '+t('conv');
   const sessBtn=document.getElementById('solo-conv-btn');
   if(sessBtn)sessBtn.textContent='📋 '+t('lessons');
+  const filesBtn=document.getElementById('solo-files-btn');
+  const FILES_TXT={"fr": "Fichiers", "en": "Files", "mk": "Датотеки", "es": "Archivos", "de": "Dateien", "it": "File", "tr": "Dosyalar", "sq": "Skedarë", "sr": "Fajlovi", "bg": "Файлове", "el": "Αρχεία", "pt": "Ficheiros", "ro": "Fișiere", "hu": "Fájlok", "pl": "Pliki", "nl": "Bestanden", "ru": "Файлы"};
+  if(filesBtn)filesBtn.textContent='📥 '+(FILES_TXT[S.uiLang]||FILES_TXT.en);
   document.getElementById('btn-exchange').textContent='DUO';
   document.getElementById('btn-learn').textContent='SOLO';
   const repeatLabel=document.getElementById('plus-repeat-label');
