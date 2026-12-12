@@ -660,7 +660,7 @@ input:focus{border-color:var(--blue)}
         <button class="setting-btn" style="background:linear-gradient(135deg,#E0A030,#B87D1A)" onclick="openManageCategories('video')">🏷️ Gérer les catégories</button>
       </div>
       <div class="setting-row" style="background:#DDF4E4;border-radius:12px;padding:12px;margin-top:14px;text-align:center">
-        <div class="setting-label" style="text-align:center">🎮 Jeux Makedoo</div>
+        <div class="setting-label" style="text-align:center">🎲 Jeux Makedoo</div>
         <button class="setting-btn" style="background:linear-gradient(135deg,#3FBF7F,#1E8F5A);margin-bottom:8px" onclick="openGamesLibrary()">🗂️ Gérer les jeux</button>
         <button class="setting-btn" style="background:linear-gradient(135deg,#5B8DEF,#3B6FE0);margin-bottom:8px" onclick="openGameForm()">📤 Publier un jeu</button>
         <button class="setting-btn" style="background:linear-gradient(135deg,#E0A030,#B87D1A)" onclick="openManageCategories('games')">🏷️ Gérer les catégories</button>
@@ -1269,7 +1269,7 @@ input:focus{border-color:var(--blue)}
 <div class="overlay" id="ov-games-library" style="display:none">
   <div class="overlay-card" style="max-height:80vh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch">
     <button class="overlay-close" onclick="hideOv('ov-games-library')">×</button>
-    <div class="overlay-title">🎮 <span id="games-lib-title">Inventaire des jeux</span></div>
+    <div class="overlay-title">🎲 <span id="games-lib-title">Inventaire des jeux</span></div>
     <div style="display:flex;gap:8px;margin-bottom:10px">
       <select id="games-lib-filter-cat" onchange="renderGamesLibraryList()" style="flex:1;padding:8px;border-radius:10px;border:1.5px solid var(--border);font-size:13px;font-family:inherit"></select>
     </div>
@@ -1285,7 +1285,7 @@ input:focus{border-color:var(--blue)}
 <div class="overlay" id="ov-game-form" style="display:none">
   <div class="overlay-card" style="max-height:85vh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch">
     <button class="overlay-close" onclick="hideOv('ov-game-form')">×</button>
-    <div class="overlay-title" id="game-form-title">🎮 Publier un jeu</div>
+    <div class="overlay-title" id="game-form-title">🎲 Publier un jeu</div>
     <div class="setting-row">
       <div class="setting-label">Titre</div>
       <input type="text" id="game-form-name" placeholder="Loterie">
@@ -4028,7 +4028,7 @@ async function openGamesEntry(){
   }
   const vsc=document.getElementById('video-main-screen');if(vsc)vsc.style.display='none';
   document.getElementById('games-main-screen').style.display='flex';
-  document.getElementById('games-inventory-title').textContent='🎮 '+gt('title');
+  document.getElementById('games-inventory-title').textContent='🎲 '+gt('title');
   const listEl=document.getElementById('games-main-list');
   listEl.innerHTML='<div style="text-align:center;color:var(--muted);font-size:13px">'+t('loadingDots')+'</div>';
   try{
@@ -4058,7 +4058,7 @@ function renderGamesList(){
       const main=hasPlay?'playGameById':'downloadGameById';
       return '<div style="display:flex;gap:6px;align-items:stretch">'
         +'<button class="cs-btn" style="flex:1;min-width:0;text-align:left;display:flex;align-items:center;gap:8px" onclick="'+main+'(\''+gEsc(g.id)+'\')">'
-        +'<span>'+(hasPlay?'🎮':'⬇')+'</span><span style="overflow:hidden;text-overflow:ellipsis">'+gEsc(g.title)+'</span></button>'
+        +'<span>'+(hasPlay?'🎲':'⬇')+'</span><span style="overflow:hidden;text-overflow:ellipsis">'+gEsc(g.title)+'</span></button>'
         +(hasPlay&&hasDl?'<button class="cs-btn" style="flex-shrink:0" title="'+gEsc(gt('dl'))+'" aria-label="'+gEsc(gt('dl'))+'" onclick="downloadGameById(\''+gEsc(g.id)+'\')">⬇</button>':'')
         +'</div>';
     }).join('')
@@ -4144,7 +4144,7 @@ function renderGamesLibraryList(){
     '<div style="font-weight:800;font-size:13px;margin-top:8px;text-transform:capitalize">'+gEsc(cat)+'</div>'
     +byCategory[cat].map(g=>
       '<div style="display:flex;align-items:center;gap:6px">'
-      +'<div class="cs-btn" style="flex:1;text-align:left;display:flex;align-items:center;gap:8px;min-width:0"><span>🎮</span><span style="overflow:hidden;text-overflow:ellipsis">'+gEsc(g.title)+'</span></div>'
+      +'<div class="cs-btn" style="flex:1;text-align:left;display:flex;align-items:center;gap:8px;min-width:0"><span>🎲</span><span style="overflow:hidden;text-overflow:ellipsis">'+gEsc(g.title)+'</span></div>'
       +'<button class="cs-btn" style="padding:4px 8px;font-size:11px" onclick="openGameForm(\''+gEsc(g.id)+'\')">✏️</button>'
       +'<button class="cs-btn" style="padding:4px 8px;font-size:11px;background:#FFE0E3;color:#C0002A" onclick="confirmDeleteGame(\''+gEsc(g.id)+'\')">🗑</button>'
       +'</div>'
@@ -4155,7 +4155,7 @@ function renderGamesLibraryList(){
 async function openGameForm(id){
   gameFormEditId=id||null;
   const g=id?gamesLibCache.find(x=>x.id===id):null;
-  document.getElementById('game-form-title').textContent=g?'✏️ Modifier le jeu':'🎮 Publier un jeu';
+  document.getElementById('game-form-title').textContent=g?'✏️ Modifier le jeu':'🎲 Publier un jeu';
   document.getElementById('game-form-name').value=g?g.title:'';
   document.getElementById('game-form-play').value=g?(g.playUrl||''):'';
   document.getElementById('game-form-download').value=g?(g.downloadUrl||''):'';
@@ -4202,7 +4202,7 @@ async function confirmGameForm(){
     const data=await res.json();
     if(!res.ok)return bad(data.error||'Erreur');
     statusEl.textContent='✅ Enregistré';statusEl.style.color='var(--green-text)';
-    showToast('🎮 '+title);
+    showToast('🎲 '+title);
     setTimeout(()=>hideOv('ov-game-form'),700);
     const gl=document.getElementById('ov-games-library');
     if(gl&&gl.style.display==='flex')openGamesLibrary();
