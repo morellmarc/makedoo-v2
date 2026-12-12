@@ -1,0 +1,500 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#CFE1FF"><title>Makedoo Video Studio</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:16px system-ui,sans-serif;background:#CFE1FF;color:#16264d;margin:0 auto;max-width:520px;min-height:100dvh;padding:14px;display:flex;flex-direction:column;gap:12px}
+h1{margin:6px 0 0;font-size:24px;text-align:center}h1 b{color:#2F5FD6}
+.sub{margin:0;text-align:center;color:#46557f;font-size:14px}
+.card{background:#fff;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 2px 8px rgba(22,38,77,.08)}
+label{font-size:13px;font-weight:700;color:#46557f}
+select,input[type=password],input[type=text]{width:100%;padding:12px;border-radius:12px;border:2px solid #cfdcf7;font:16px system-ui;background:#fff;color:#16264d}
+.row{display:flex;gap:8px;align-items:flex-end}.row>div{flex:1}
+.btn{border:0;border-radius:14px;padding:14px;font:800 18px system-ui;background:#2F5FD6;color:#fff;width:100%}
+.btn.sec{background:#fff;color:#16264d;border:2px solid #cfdcf7;font-weight:700;font-size:16px}
+.btn.green{background:#2a9d5c}.btn:disabled{opacity:.45}
+.swap{border:2px solid #cfdcf7;background:#fff;border-radius:12px;width:44px;height:46px;font-size:20px;color:#16264d}
+.seg{display:flex;gap:8px}.seg button{flex:1;border:2px solid #cfdcf7;border-radius:12px;background:#fff;padding:12px;font:700 16px system-ui;color:#16264d}.seg button.on{background:#2F5FD6;border-color:#2F5FD6;color:#fff}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:500;color:#16264d}.chk input{width:22px;height:22px;flex:none;margin-top:1px}
+.info{font-size:14px;color:#16264d;background:#EAF1FF;border-radius:12px;padding:10px;line-height:1.35;word-break:break-word}
+.err{background:#ffe3e0;color:#8a1c12}
+.hide{display:none!important}
+.steps{display:flex;flex-direction:column;gap:8px}
+.st{display:flex;gap:10px;align-items:center;font-size:16px;opacity:.45}.st.on{opacity:1;font-weight:700}.st.ok{opacity:1;color:#1c7a45}
+.st i{width:26px;text-align:center;font-style:normal}
+.bar{height:14px;border-radius:7px;background:#dfe9ff;overflow:hidden}.bar>div{height:100%;width:0;background:linear-gradient(90deg,#2F5FD6,#4d8bff);transition:width .4s}
+video{width:100%;max-height:60vh;border-radius:14px;background:#000}
+.small{font-size:13px;color:#46557f;text-align:center}
+.banner{background:#fff3d6;border-radius:14px;padding:12px;font-size:14px;line-height:1.35;display:flex;flex-direction:column;gap:8px}
+a.btn{display:block;text-align:center;text-decoration:none}
+</style>
+<h1>makedoo <b>studio</b></h1>
+<p class="sub" id="sub"></p>
+
+<div id="banner" class="banner hide"><span id="bannerTxt"></span><button class="btn sec" id="bannerBtn"></button></div>
+
+<div id="s1" class="card">
+  <input type="file" id="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*" class="hide">
+  <button class="btn" id="pick"></button>
+  <div id="fileInfo" class="info hide"></div>
+  <div class="row">
+    <div><label id="lFrom"></label><select id="from"></select></div>
+    <button class="swap" id="swap" title="⇄">⇄</button>
+    <div><label id="lTo"></label><select id="to"></select></div>
+  </div>
+  <div><label id="lVoice"></label><div class="seg"><button id="vf" class="on"></button><button id="vm"></button></div></div>
+  <label class="chk"><input type="checkbox" id="bg"><span id="lBg"></span></label>
+  <div><label id="lPin"></label><input type="password" id="pin" autocomplete="off"></div>
+  <button class="btn" id="go" disabled></button>
+  <div id="err1" class="info err hide"></div>
+</div>
+
+<div id="s2" class="card hide">
+  <div class="steps" id="steps"></div>
+  <div class="bar"><div id="pbar"></div></div>
+  <div class="small" id="pmsg"></div>
+  <div class="small" id="tip"></div>
+  <div id="err2" class="info err hide"></div>
+  <button class="btn sec" id="cancel"></button>
+</div>
+
+<div id="s3" class="card hide">
+  <div class="info" id="doneMsg"></div>
+  <video id="vid" controls playsinline></video>
+  <a class="btn green" id="save"></a>
+  <button class="btn sec" id="share"></button>
+  <a class="btn sec" id="srt" target="_blank"></a>
+  <button class="btn sec" id="again"></button>
+</div>
+
+<script>
+/* mp4lib — extraction de la piste audio d'un MP4/MOV (AAC) et remplacement de cette piste par une autre,
+   sans jamais charger la vidéo en mémoire : on ne lit que de petites tranches du fichier (File.slice) et le
+   nouveau fichier est assemblé comme un Blob « paresseux » (références vers le fichier d'origine).
+   Principe du remplacement : le moov d'origine est rebaptisé « free » (même taille), on ajoute à la fin du fichier
+   un nouveau « mdat » (voix doublée) puis un nouveau « moov » (pistes vidéo recopiées telles quelles + nouvelle piste audio). */
+(function (root) {
+  'use strict';
+  const SR_TABLE = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+  const fourcc = (dv, o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+  const readDV = async (file, a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+  const u64 = (dv, o) => Number(dv.getBigUint64(o));
+
+  // Boîtes situées dans [start,end) d'un DataView (offsets relatifs au DataView)
+  function parseBoxes(dv, start, end) {
+    const out = [];
+    let p = start;
+    while (p + 8 <= end) {
+      let size = dv.getUint32(p), hdr = 8;
+      const type = fourcc(dv, p + 4);
+      if (size === 1) { size = u64(dv, p + 8); hdr = 16; } else if (size === 0) size = end - p;
+      if (size < hdr || p + size > end) break;
+      out.push({ type, start: p, size, hdr, end: p + size });
+      p += size;
+    }
+    return out;
+  }
+  const child = (dv, box, type) => parseBoxes(dv, box.start + box.hdr, box.end).find((b) => b.type === type);
+  const children = (dv, box, type) => parseBoxes(dv, box.start + box.hdr, box.end).filter((b) => b.type === type);
+
+  // Boîtes de premier niveau du fichier (lectures de 16 octets)
+  async function topLevel(file) {
+    const out = [];
+    let p = 0;
+    const total = file.size;
+    while (p + 8 <= total) {
+      const dv = await readDV(file, p, Math.min(p + 16, total));
+      let size = dv.getUint32(0), hdr = 8;
+      const type = fourcc(dv, 4);
+      if (size === 1) { size = u64(dv, 8); hdr = 16; } else if (size === 0) size = total - p;
+      if (size < hdr) break;
+      out.push({ type, start: p, size, hdr, end: Math.min(p + size, total) });
+      p += size;
+    }
+    return out;
+  }
+
+  function parseDescrLen(dv, p) {
+    let len = 0, n = 0, b;
+    do { b = dv.getUint8(p + n); len = (len << 7) | (b & 0x7f); n++; } while (b & 0x80 && n < 4);
+    return { len, n };
+  }
+
+  // esds → AudioSpecificConfig
+  function parseEsds(dv, box) {
+    let p = box.start + box.hdr + 4; // version/flags
+    const end = box.end;
+    let asc = null, oti = null;
+    const walk = (p, end) => {
+      while (p < end) {
+        const tag = dv.getUint8(p);
+        const { len, n } = parseDescrLen(dv, p + 1);
+        const body = p + 1 + n;
+        if (tag === 0x03) { walk(body + 3 + ((dv.getUint8(body + 2) & 0x80) ? 2 : 0) + ((dv.getUint8(body + 2) & 0x40) ? 1 + dv.getUint8(body + 3 + ((dv.getUint8(body + 2) & 0x80) ? 2 : 0)) : 0), body + len); }
+        else if (tag === 0x04) { oti = dv.getUint8(body); walk(body + 13, body + len); }
+        else if (tag === 0x05) { asc = new Uint8Array(dv.buffer, dv.byteOffset + body, len).slice(); }
+        p = body + len;
+      }
+    };
+    walk(p, end);
+    return { asc, oti };
+  }
+
+  function parseAsc(asc) {
+    let bits = 0, nb = 0, pos = 0;
+    const read = (n) => { let v = 0; for (let i = 0; i < n; i++) { const byte = asc[pos >> 3] || 0; v = (v << 1) | ((byte >> (7 - (pos & 7))) & 1); pos++; } return v; };
+    let aot = read(5);
+    if (aot === 31) aot = 32 + read(6);
+    let fi = read(4);
+    let sr;
+    if (fi === 15) { sr = read(24); fi = SR_TABLE.indexOf(sr); } else sr = SR_TABLE[fi];
+    const ch = read(4);
+    return { aot, fi, sr, ch };
+  }
+
+  // Analyse de la piste audio (moov déjà en mémoire dans dv)
+  function analyseAudio(dv, moov) {
+    for (const trak of children(dv, moov, 'trak')) {
+      const mdia = child(dv, trak, 'mdia'); if (!mdia) continue;
+      const hdlr = child(dv, mdia, 'hdlr'); if (!hdlr) continue;
+      if (fourcc(dv, hdlr.start + 16) !== 'soun') continue;
+      const mdhd = child(dv, mdia, 'mdhd');
+      const mv = dv.getUint8(mdhd.start + 8);
+      const timescale = mv === 1 ? dv.getUint32(mdhd.start + 28) : dv.getUint32(mdhd.start + 20);
+      const minf = child(dv, mdia, 'minf'), stbl = child(dv, minf, 'stbl');
+      const stsd = child(dv, stbl, 'stsd');
+      const entry = parseBoxes(dv, stsd.start + stsd.hdr + 8, stsd.end)[0];
+      if (!entry) continue;
+      const codec = entry.type;
+      if (codec !== 'mp4a') return { error: 'codec', codec };
+      const ver = dv.getUint16(entry.start + 8 + 8);
+      const skip = ver === 1 ? 16 : ver === 2 ? 36 : 0;
+      const esds = parseBoxes(dv, entry.start + 8 + 28 + skip, entry.end).find((b) => b.type === 'esds');
+      if (!esds) return { error: 'esds' };
+      const { asc, oti } = parseEsds(dv, esds);
+      if (!asc || (oti !== null && oti !== 0x40 && oti !== 0x66 && oti !== 0x67 && oti !== 0x68)) return { error: 'codec', codec: 'mp4a/oti ' + oti };
+      const cfg = parseAsc(asc);
+      // tables d'échantillons
+      const stsz = child(dv, stbl, 'stsz');
+      const fixed = dv.getUint32(stsz.start + 12), count = dv.getUint32(stsz.start + 16);
+      const sizes = new Uint32Array(count);
+      for (let i = 0; i < count; i++) sizes[i] = fixed || dv.getUint32(stsz.start + 20 + i * 4);
+      const stsc = child(dv, stbl, 'stsc');
+      const nStsc = dv.getUint32(stsc.start + 12);
+      const runs = [];
+      for (let i = 0; i < nStsc; i++) runs.push({ first: dv.getUint32(stsc.start + 16 + i * 12), spc: dv.getUint32(stsc.start + 20 + i * 12) });
+      let offsets;
+      const stco = child(dv, stbl, 'stco'), co64 = child(dv, stbl, 'co64');
+      if (stco) { const n = dv.getUint32(stco.start + 12); offsets = new Array(n); for (let i = 0; i < n; i++) offsets[i] = dv.getUint32(stco.start + 16 + i * 4); }
+      else if (co64) { const n = dv.getUint32(co64.start + 12); offsets = new Array(n); for (let i = 0; i < n; i++) offsets[i] = u64(dv, co64.start + 16 + i * 8); }
+      else return { error: 'stco' };
+      // blocs : [{offset, sizes:[...]}]
+      const chunks = [];
+      let s = 0, ri = 0;
+      for (let c = 0; c < offsets.length; c++) {
+        while (ri + 1 < runs.length && runs[ri + 1].first <= c + 1) ri++;
+        const spc = runs[ri].spc;
+        const cs = [];
+        for (let k = 0; k < spc && s < count; k++) cs.push(sizes[s++]);
+        chunks.push({ offset: offsets[c], sizes: cs });
+      }
+      return { trak, timescale, cfg, chunks, samples: count, asc };
+    }
+    return { error: 'noaudio' };
+  }
+
+  async function loadMoov(file) {
+    const top = await topLevel(file);
+    const moovBox = top.find((b) => b.type === 'moov');
+    if (!moovBox) throw new Error('moov');
+    if (moovBox.size > 200 * 1048576) throw new Error('moov trop gros');
+    const dv = new DataView(await file.slice(moovBox.start, moovBox.end).arrayBuffer());
+    const moov = { type: 'moov', start: 0, size: moovBox.size, hdr: moovBox.hdr, end: moovBox.size };
+    return { top, moovBox, dv, moov };
+  }
+
+  function adtsHeader(cfg, payloadLen) {
+    const profile = (cfg.aot === 5 || cfg.aot === 29 ? 2 : cfg.aot) - 1;
+    const len = payloadLen + 7;
+    const h = new Uint8Array(7);
+    h[0] = 0xff; h[1] = 0xf1;
+    h[2] = ((profile & 3) << 6) | ((cfg.fi & 15) << 2) | ((cfg.ch >> 2) & 1);
+    h[3] = ((cfg.ch & 3) << 6) | ((len >> 11) & 3);
+    h[4] = (len >> 3) & 255;
+    h[5] = ((len & 7) << 5) | 0x1f;
+    h[6] = 0xfc;
+    return h;
+  }
+
+  // Extrait la piste audio d'une vidéo MP4/MOV sous forme d'un Blob AAC (ADTS)
+  async function extractAudio(file, onProgress) {
+    const { dv, moov } = await loadMoov(file);
+    const a = analyseAudio(dv, moov);
+    if (a.error === 'noaudio') throw new Error('NOAUDIO');
+    if (a.error) throw new Error('UNSUPPORTED:' + (a.codec || a.error));
+    const parts = [];
+    let done = 0;
+    const totalChunks = a.chunks.length;
+    for (let i = 0; i < totalChunks; i++) {
+      const c = a.chunks[i];
+      if (!c.sizes.length) continue;
+      const len = c.sizes.reduce((x, y) => x + y, 0);
+      const src = new Uint8Array(await file.slice(c.offset, c.offset + len).arrayBuffer());
+      const out = new Uint8Array(len + 7 * c.sizes.length);
+      let p = 0, q = 0;
+      for (const sz of c.sizes) { out.set(adtsHeader(a.cfg, sz), q); q += 7; out.set(src.subarray(p, p + sz), q); q += sz; p += sz; }
+      parts.push(out);
+      if (onProgress && (i % 50 === 0 || i === totalChunks - 1)) onProgress((i + 1) / totalChunks);
+    }
+    const seconds = a.samples * 1024 / a.cfg.sr;
+    return { blob: new Blob(parts, { type: 'audio/aac' }), seconds, sampleRate: a.cfg.sr, channels: a.cfg.ch };
+  }
+
+  // ── écriture de boîtes ──
+  const enc = (s) => new TextEncoder().encode(s);
+  function cat(arrs) { let n = 0; for (const a of arrs) n += a.length; const o = new Uint8Array(n); let p = 0; for (const a of arrs) { o.set(a, p); p += a.length; } return o; }
+  const U32 = (v) => new Uint8Array([(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]);
+  const U16 = (v) => new Uint8Array([(v >> 8) & 255, v & 255]);
+  const U64 = (v) => { const hi = Math.floor(v / 4294967296), lo = v >>> 0; return cat([U32(hi), U32(lo)]); };
+  const Z = (n) => new Uint8Array(n);
+  const box = (type, ...payload) => { const body = cat(payload); return cat([U32(body.length + 8), enc(type), body]); };
+  const fullbox = (type, ver, flags, ...payload) => box(type, new Uint8Array([ver, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255]), ...payload);
+  const descr = (tag, ...payload) => { const body = cat(payload); const l = body.length; return cat([new Uint8Array([tag, 0x80 | ((l >> 21) & 0x7f), 0x80 | ((l >> 14) & 0x7f), 0x80 | ((l >> 7) & 0x7f), l & 0x7f]), body]); };
+
+  // ADTS → { asc, frames:[{off,len}], sampleRate, channels }
+  function parseAdts(buf) {
+    const u = new Uint8Array(buf);
+    const frames = [];
+    let p = 0, cfg = null;
+    while (p + 7 <= u.length) {
+      if (u[p] !== 0xff || (u[p + 1] & 0xf0) !== 0xf0) { p++; continue; }
+      const prot = u[p + 1] & 1;
+      const len = ((u[p + 3] & 3) << 11) | (u[p + 4] << 3) | (u[p + 5] >> 5);
+      const hdr = prot ? 7 : 9;
+      if (len < hdr || p + len > u.length) break;
+      if (!cfg) cfg = { aot: ((u[p + 2] >> 6) & 3) + 1, fi: (u[p + 2] >> 2) & 15, ch: ((u[p + 2] & 1) << 2) | (u[p + 3] >> 6) };
+      frames.push({ off: p + hdr, len: len - hdr });
+      p += len;
+    }
+    if (!cfg || !frames.length) throw new Error('ADTS invalide');
+    const asc = new Uint8Array(2);
+    asc[0] = (cfg.aot << 3) | (cfg.fi >> 1);
+    asc[1] = ((cfg.fi & 1) << 7) | (cfg.ch << 3);
+    return { asc, frames, sampleRate: SR_TABLE[cfg.fi], channels: cfg.ch, u };
+  }
+
+  function buildAudioTrak(ad, trackId, movieTimescale, mdatPayloadOffset) {
+    const n = ad.frames.length;
+    const mediaDur = n * 1024;
+    const movieDur = Math.round(mediaDur / ad.sampleRate * movieTimescale);
+    const matrix = cat([U32(0x10000), U32(0), U32(0), U32(0), U32(0x10000), U32(0), U32(0), U32(0), U32(0x40000000)]);
+    const tkhd = fullbox('tkhd', 0, 3, U32(0), U32(0), U32(trackId), U32(0), U32(movieDur), Z(8), U16(0), U16(0), U16(0x0100), U16(0), matrix, U32(0), U32(0));
+    const mdhd = fullbox('mdhd', 0, 0, U32(0), U32(0), U32(ad.sampleRate), U32(mediaDur), U16(0x55c4), U16(0));
+    const hdlr = fullbox('hdlr', 0, 0, U32(0), enc('soun'), Z(12), enc('SoundHandler\0'));
+    const smhd = fullbox('smhd', 0, 0, U16(0), U16(0));
+    const dinf = box('dinf', fullbox('dref', 0, 0, U32(1), fullbox('url ', 0, 1)));
+    const dec = descr(0x04, new Uint8Array([0x40, 0x15]), Z(3), U32(0), U32(0), descr(0x05, ad.asc));
+    const esds = fullbox('esds', 0, 0, descr(0x03, U16(0), new Uint8Array([0]), dec, descr(0x06, new Uint8Array([2]))));
+    const mp4a = box('mp4a', Z(6), U16(1), Z(8), U16(ad.channels || 1), U16(16), U16(0), U16(0), U32(ad.sampleRate * 65536), esds);
+    const stsd = fullbox('stsd', 0, 0, U32(1), mp4a);
+    const stts = fullbox('stts', 0, 0, U32(1), U32(n), U32(1024));
+    const stsc = fullbox('stsc', 0, 0, U32(1), U32(1), U32(n), U32(1));
+    const sizes = new Uint8Array(n * 4); const dvs = new DataView(sizes.buffer);
+    ad.frames.forEach((f, i) => dvs.setUint32(i * 4, f.len));
+    const stsz = fullbox('stsz', 0, 0, U32(0), U32(n), sizes);
+    const co64 = fullbox('co64', 0, 0, U32(1), U64(mdatPayloadOffset));
+    const stbl = box('stbl', stsd, stts, stsc, stsz, co64);
+    const minf = box('minf', smhd, dinf, stbl);
+    const mdia = box('mdia', mdhd, hdlr, minf);
+    return { trak: box('trak', tkhd, mdia), movieDur };
+  }
+
+  // Remplace la piste audio de `file` par l'AAC (ADTS) de `adtsBuf` → Blob MP4
+  async function replaceAudio(file, adtsBuf) {
+    const { moovBox, dv, moov } = await loadMoov(file);
+    const ad = parseAdts(adtsBuf);
+    const kids = parseBoxes(dv, moov.start + moov.hdr, moov.end);
+    const mvhd = kids.find((k) => k.type === 'mvhd'); if (!mvhd) throw new Error('mvhd');
+    const v = dv.getUint8(mvhd.start + 8);
+    const movieTimescale = v === 1 ? dv.getUint32(mvhd.start + 28) : dv.getUint32(mvhd.start + 20);
+    const nextIdOff = mvhd.start + (v === 1 ? 116 : 104);
+    let maxId = 0;
+    const keep = [];
+    for (const k of kids) {
+      if (k.type === 'mvhd') continue;
+      if (k.type === 'trak') {
+        const tk = child(dv, k, 'tkhd');
+        const tv = dv.getUint8(tk.start + 8);
+        maxId = Math.max(maxId, dv.getUint32(tk.start + (tv === 1 ? 28 : 20)));
+        const mdia = child(dv, k, 'mdia'); const hdlr = mdia && child(dv, mdia, 'hdlr');
+        if (hdlr && fourcc(dv, hdlr.start + 16) === 'soun') continue; // ancienne piste audio supprimée
+      }
+      keep.push(new Uint8Array(dv.buffer, dv.byteOffset + k.start, k.size));
+    }
+    const fileSize = file.size;
+    const payload = new Uint8Array(ad.frames.reduce((s, f) => s + f.len, 0));
+    let q = 0; for (const f of ad.frames) { payload.set(ad.u.subarray(f.off, f.off + f.len), q); q += f.len; }
+    const mdatHdr = payload.length + 8 > 0xffffffff ? cat([U32(1), enc('mdat'), U64(payload.length + 16)]) : cat([U32(payload.length + 8), enc('mdat')]);
+    const payloadOffset = fileSize + mdatHdr.length;
+    const newId = maxId + 1;
+    const { trak } = buildAudioTrak(ad, newId, movieTimescale, payloadOffset);
+    const mvhdBytes = new Uint8Array(dv.buffer, dv.byteOffset + mvhd.start, mvhd.size).slice();
+    new DataView(mvhdBytes.buffer).setUint32(nextIdOff - mvhd.start, newId + 1);
+    const newMoov = box('moov', mvhdBytes, ...keep, trak);
+    const free = enc('free');
+    return new Blob([
+      file.slice(0, moovBox.start + 4), free, file.slice(moovBox.start + 8, fileSize),
+      mdatHdr, payload, newMoov,
+    ], { type: 'video/mp4' });
+  }
+
+  // Vérification rapide : la vidéo a-t-elle une piste audio AAC exploitable ?
+  async function probe(file) {
+    const { dv, moov } = await loadMoov(file);
+    const a = analyseAudio(dv, moov);
+    if (a.error === 'noaudio') throw new Error('NOAUDIO');
+    if (a.error) throw new Error('UNSUPPORTED:' + (a.codec || a.error));
+    return { seconds: a.samples * 1024 / a.cfg.sr, sampleRate: a.cfg.sr, channels: a.cfg.ch };
+  }
+
+  const api = { extractAudio, replaceAudio, parseAdts, topLevel, probe };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Mp4Lib = api;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+const API_BASE=(function(){const d='https://makedoo-server-production.up.railway.app';
+  try{const a=new URLSearchParams(location.search).get('api');if(a&&/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(a))return a}catch(e){}return d})();
+const LANGS=[['fr-FR','Français'],['en-US','English'],['mk-MK','Македонски'],['es-ES','Español'],['de-DE','Deutsch'],['it-IT','Italiano'],['pt-PT','Português'],['nl-NL','Nederlands'],['ru-RU','Русский'],['pl-PL','Polski'],['ro-RO','Română'],['hu-HU','Magyar'],['bg-BG','Български'],['sr-RS','Српски'],['sq-AL','Shqip'],['el-GR','Ελληνικά'],['tr-TR','Türkçe']];
+const TXT={
+fr:{sub:"Doublez une vidéo de votre téléphone dans une autre langue",pick:"🎬 Choisir une vidéo",from:"Langue de la vidéo",to:"Traduire vers",voice:"Voix",woman:"👩 Femme",man:"👨 Homme",bg:"Garder le son d'origine en fond (atténué)",pin:"Code d'accès",go:"Lancer le doublage",
+ s1:"Lecture de l'audio de la vidéo",s2:"Envoi au serveur",s3:"Doublage (parole → traduction → voix)",s4:"Réception de la voix",s5:"Montage de la nouvelle vidéo",
+ tip:"Gardez l'écran allumé et cette page ouverte. Pour une vidéo d'une heure, comptez de 10 à 30 minutes.",cancel:"Annuler",done:"Votre vidéo doublée est prête.",save:"💾 Enregistrer la vidéo",share:"📤 Partager",srt:"📝 Sous-titres (.srt)",again:"Nouveau doublage",
+ wrongPin:"Code d'accès incorrect.",noaudio:"Cette vidéo n'a pas de piste audio.",unsupported:"Format audio non pris en charge ({c}). Utilisez une vidéo MP4 ou MOV avec un son AAC.",badfile:"Fichier vidéo illisible (format MP4/MOV standard requis, sans fragmentation).",
+ resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
+ retry:"Réessayer",net:"Problème de réseau : {e}",sameLang:"Choisissez deux langues différentes.",mb:"Mo",gb:"Go",min:"min",srvbusy:"Serveur occupé",stepAudio:"Lecture de l'audio {p} %",stepUp:"Envoi {p} %",stepDown:"Réception {p} %",stepMux:"Montage…",elapsed:"Temps écoulé : {t}",file:"Vidéo"},
+en:{sub:"Dub a video from your phone into another language",pick:"🎬 Choose a video",from:"Video language",to:"Translate to",voice:"Voice",woman:"👩 Woman",man:"👨 Man",bg:"Keep the original sound in the background (lowered)",pin:"Access code",go:"Start dubbing",
+ s1:"Reading the video's audio",s2:"Uploading to the server",s3:"Dubbing (speech → translation → voice)",s4:"Receiving the voice",s5:"Building the new video",
+ tip:"Keep the screen on and this page open. For a one-hour video, allow 10 to 30 minutes.",cancel:"Cancel",done:"Your dubbed video is ready.",save:"💾 Save the video",share:"📤 Share",srt:"📝 Subtitles (.srt)",again:"New dubbing",
+ wrongPin:"Wrong access code.",noaudio:"This video has no audio track.",unsupported:"Audio format not supported ({c}). Use an MP4 or MOV video with AAC sound.",badfile:"Unreadable video file (a standard, non-fragmented MP4/MOV is required).",
+ resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
+ retry:"Try again",net:"Network problem: {e}",sameLang:"Choose two different languages.",mb:"MB",gb:"GB",min:"min",srvbusy:"Server busy",stepAudio:"Reading audio {p}%",stepUp:"Uploading {p}%",stepDown:"Receiving {p}%",stepMux:"Building…",elapsed:"Elapsed: {t}",file:"Video"},
+mk:{sub:"Дублирајте видео од вашиот телефон на друг јазик",pick:"🎬 Изберете видео",from:"Јазик на видеото",to:"Преведи на",voice:"Глас",woman:"👩 Жена",man:"👨 Маж",bg:"Задржи го оригиналниот звук во позадина (намален)",pin:"Код за пристап",go:"Започни дублирање",
+ s1:"Читање на звукот од видеото",s2:"Праќање до серверот",s3:"Дублирање (говор → превод → глас)",s4:"Примање на гласот",s5:"Монтажа на новото видео",
+ tip:"Оставете го екранот вклучен и страницава отворена. За видео од еден час сметајте 10 до 30 минути.",cancel:"Откажи",done:"Вашето дублирано видео е готово.",save:"💾 Зачувај го видеото",share:"📤 Сподели",srt:"📝 Титлови (.srt)",again:"Ново дублирање",
+ wrongPin:"Погрешен код за пристап.",noaudio:"Ова видео нема звучна патека.",unsupported:"Аудио форматот не е поддржан ({c}). Користете MP4 или MOV видео со AAC звук.",badfile:"Видео датотеката не може да се прочита (потребен е стандарден MP4/MOV).",
+ resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
+ retry:"Обидете се повторно",net:"Проблем со мрежата: {e}",sameLang:"Изберете два различни јазика.",mb:"МБ",gb:"ГБ",min:"мин",srvbusy:"Серверот е зафатен",stepAudio:"Читање на звукот {p} %",stepUp:"Праќање {p} %",stepDown:"Примање {p} %",stepMux:"Монтажа…",elapsed:"Изминато време: {t}",file:"Видео"}};
+const $=id=>document.getElementById(id);
+let UI='en';(function(){let q=null;try{q=new URLSearchParams(location.search).get('lang')}catch(e){}
+ const c=String(q||localStorage.getItem('studio-ui')||navigator.language||'en').toLowerCase().slice(0,2);UI=TXT[c]?c:'en'})();
+const t=(k,p)=>{let s=(TXT[UI][k]!==undefined?TXT[UI][k]:TXT.en[k])||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
+function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('again').textContent=t('again');$('tip').textContent=t('tip');
+  $('steps').innerHTML=['s1','s2','s3','s4','s5'].map((k,i)=>'<div class="st" id="st'+(i+1)+'"><i>○</i><span>'+t(k)+'</span></div>').join('');document.documentElement.lang=UI}
+function fillLangs(){const o=LANGS.map(([c,n])=>'<option value="'+c+'">'+n+'</option>').join('');$('from').innerHTML=o;$('to').innerHTML=o;
+  const ui={fr:'fr-FR',en:'en-US',mk:'mk-MK'}[UI]||'en-US';
+  $('from').value=localStorage.getItem('studio-from')||(ui==='en-US'?'fr-FR':'en-US');$('to').value=localStorage.getItem('studio-to')||ui;
+  if($('from').value===$('to').value)$('to').value=$('from').value==='fr-FR'?'en-US':'fr-FR'}
+let file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
+const fmtSize=b=>b>=1073741824?(b/1073741824).toFixed(2)+' '+t('gb'):(b/1048576).toFixed(0)+' '+t('mb');
+const fmtDur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+'h ':'')+String(m).padStart(h?2:1,'0')+'m '+String(x).padStart(2,'0')+'s'};
+const show=id=>{['s1','s2','s3'].forEach(x=>$(x).classList.toggle('hide',x!==id))};
+function showErr(id,m){const e=$(id);e.textContent=m;e.classList.remove('hide')}
+$('pin').value=localStorage.getItem('studio-pin')||'';
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;$('err1').classList.add('hide');
+  const pend=(job&&job.resume)?job:null;
+  if(pend){ if(f.name!==pend.name||f.size!==pend.size){showErr('err1',t('mismatch'));return} file=f;job=pend;pend.resume=false;await resumeJob();return}
+  file=null;probeInfo=null;$('go').disabled=true;
+  const box=$('fileInfo');box.classList.remove('hide');box.textContent='…';
+  try{probeInfo=await Mp4Lib.probe(f);file=f;
+    box.textContent=f.name+' · '+fmtSize(f.size)+' · '+fmtDur(probeInfo.seconds);$('go').disabled=false}
+  catch(e){const m=String(e.message||e);box.textContent=f.name;
+    showErr('err1',m==='NOAUDIO'?t('noaudio'):m.startsWith('UNSUPPORTED')?t('unsupported',{c:m.split(':').slice(1).join(':')}):t('badfile'))}
+};
+$('swap').onclick=()=>{const a=$('from').value;$('from').value=$('to').value;$('to').value=a};
+$('vf').onclick=()=>{gender='f';$('vf').classList.add('on');$('vm').classList.remove('on')};
+$('vm').onclick=()=>{gender='m';$('vm').classList.add('on');$('vf').classList.remove('on')};
+function readJob(){try{return JSON.parse(localStorage.getItem('studio-job')||'null')}catch(e){return null}}
+function saveJob(){try{const c={...job};delete c.pin;delete c._xhr;localStorage.setItem('studio-job',JSON.stringify(c))}catch(e){}}
+function clearJob(){try{localStorage.removeItem('studio-job')}catch(e){};job=null}
+function setStep(n,txt){for(let i=1;i<=5;i++){const e=$('st'+i);e.className='st'+(i<n?' ok':i===n?' on':'');e.firstChild.textContent=i<n?'✓':i===n?'●':'○'}
+  if(txt!==undefined)$('pmsg').textContent=txt}
+function setBar(p){$('pbar').style.width=Math.max(0,Math.min(100,p))+'%'}
+async function lock(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('s2')&&!$('s2').classList.contains('hide'))lock()});
+function unlock(){try{wake&&wake.release()}catch(e){}wake=null}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function xhrUpload(url,blob,headers,onp){return new Promise((ok,ko)=>{const x=new XMLHttpRequest();x.open('POST',url);for(const k in headers)x.setRequestHeader(k,headers[k]);
+  x.upload.onprogress=e=>{if(e.lengthComputable)onp(e.loaded/e.total)};x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status>=200&&x.status<300)ok(j);else ko(Object.assign(new Error(j.error||('HTTP '+x.status)),{status:x.status}))};
+  x.onerror=()=>ko(new Error('network'));x.ontimeout=()=>ko(new Error('timeout'));x.timeout=0;x._x=1;job&&(job._xhr=x);x.send(blob)})}
+async function api(path,opt){const r=await fetch(API_BASE+path,opt);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error(j.error||('HTTP '+r.status)),{status:r.status});return j}
+const tickTimer=setInterval(()=>{if(job&&t0&&!$('s2').classList.contains('hide')){$('tip').textContent=t('tip')+'  ·  '+t('elapsed',{t:fmtDur((Date.now()-t0)/1000)})}},1000);
+
+$('go').onclick=async()=>{
+  $('err1').classList.add('hide');
+  const src=$('from').value,dst=$('to').value;if(src===dst){showErr('err1',t('sameLang'));return}
+  const pin=$('pin').value.trim();if(!pin){showErr('err1',t('pin'));return}
+  localStorage.setItem('studio-pin',pin);localStorage.setItem('studio-from',src);localStorage.setItem('studio-to',dst);
+  try{await api('/studio/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})})}
+  catch(e){showErr('err1',e.status===403?t('wrongPin'):t('net',{e:e.message}));return}
+  cancelled=false;t0=Date.now();job={name:file.name,size:file.size,src,dst,gender,bg:$('bg').checked?1:0,pin};
+  show('s2');$('err2').classList.add('hide');setBar(0);texts();lock();
+  try{
+    setStep(1,t('stepAudio',{p:0}));
+    const ex=await Mp4Lib.extractAudio(file,p=>{setStep(1,t('stepAudio',{p:Math.round(p*100)}));setBar(p*5)});
+    if(cancelled)return;
+    setStep(2,t('stepUp',{p:0}));
+    const q=`/studio/upload?src=${src}&dst=${dst}&gender=${gender}&bg=${job.bg}`;
+    const up=await xhrUpload(API_BASE+q,ex.blob,{'x-studio-pin':pin,'Content-Type':'application/octet-stream'},p=>{setStep(2,t('stepUp',{p:Math.round(p*100)}));setBar(5+p*10)});
+    job.id=up.id;job.resume=false;saveJob();
+    await followJob();
+  }catch(e){fail(e)}
+};
+function fail(e){if(cancelled)return;unlock();const m=e.status===403?t('wrongPin'):e.status===429?(t('srvbusy')+' — '+e.message):e.message==='network'?t('net',{e:''}):e.message;
+  showErr('err2',m);$('cancel').textContent=t('retry');$('cancel').onclick=()=>{$('cancel').onclick=doCancel;$('cancel').textContent=t('cancel');clearJob();show('s1')}}
+async function followJob(){
+  setStep(3,'');
+  for(;;){
+    if(cancelled)return;
+    let st;
+    try{st=await api('/studio/status/'+job.id)}catch(e){if(e.status===404){clearJob();throw new Error(t('expired'))}await sleep(3000);continue}
+    if(st.state==='error')throw new Error(st.error||'error');
+    if(st.state==='canceled')return;
+    setBar(15+st.pct*0.75);$('pmsg').textContent=st.msg||'';
+    if(st.state==='done')break;
+    await sleep(2000)}
+  setStep(4,t('stepDown',{p:0}));setBar(90);
+  const r=await fetch(API_BASE+'/studio/result/'+job.id);if(!r.ok)throw new Error('HTTP '+r.status);
+  const total=+r.headers.get('content-length')||0;const rd=r.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(total){const p=got/total;setStep(4,t('stepDown',{p:Math.round(p*100)}));setBar(90+p*3)}}
+  const buf=await new Blob(parts).arrayBuffer();
+  setStep(5,t('stepMux'));setBar(95);
+  const out=await Mp4Lib.replaceAudio(file,buf);
+  setBar(100);finish(out);
+}
+async function resumeJob(){
+  show('s2');texts();t0=Date.now();cancelled=false;lock();$('banner').classList.add('hide');
+  try{setStep(3,'');await followJob()}catch(e){fail(e)}
+}
+function finish(blob){
+  const lastId=job.id,lastDst=job.dst;
+  unlock();clearJob();
+  const base=file.name.replace(/\.[^.]+$/,'');const name=base+'_'+lastDst.slice(0,2)+'.mp4';
+  const url=URL.createObjectURL(blob);
+  $('vid').src=url;$('save').href=url;$('save').download=name;
+  $('srt').href=API_BASE+'/studio/srt/'+(lastId||'');$('srt').classList.toggle('hide',!lastId);
+  const f=new File([blob],name,{type:'video/mp4'});
+  const canShare=navigator.canShare&&navigator.canShare({files:[f]});
+  $('share').classList.toggle('hide',!canShare);$('share').onclick=()=>navigator.share({files:[f],title:name}).catch(()=>{});
+  show('s3');
+}
+async function doCancel(){cancelled=true;unlock();try{if(job&&job._xhr)job._xhr.abort()}catch(e){}
+  try{if(job&&job.id)await api('/studio/cancel/'+job.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:job.pin||$('pin').value})})}catch(e){}
+  clearJob();show('s1')}
+$('cancel').onclick=doCancel;
+$('again').onclick=()=>{try{URL.revokeObjectURL($('vid').src)}catch(e){}$('vid').removeAttribute('src');$('fileInfo').classList.add('hide');$('go').disabled=true;file=null;$('file').value='';show('s1')};
+(function boot(){
+  texts();fillLangs();
+  const p=readJob();
+  if(p&&p.id){p.resume=true;job=p;$('banner').classList.remove('hide');$('bannerTxt').textContent=t('resume',{name:p.name});$('bannerBtn').textContent=t('resumeBtn');$('bannerBtn').onclick=()=>$('file').click()}
+})();
+</script></html>
