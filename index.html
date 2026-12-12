@@ -5287,6 +5287,7 @@ function togglePlusPresentation(){
   const pdfScreen=document.getElementById('pdf-main-screen');
   const audioScreen=document.getElementById('audio-main-screen');
   const videoScreen=document.getElementById('video-main-screen');
+  const gamesScreen=document.getElementById('games-main-screen');
   if(showing){
     pres.style.display='none';
     if(presPreviousScreen==='plus'){
@@ -5299,6 +5300,8 @@ function togglePlusPresentation(){
       if(audioScreen)audioScreen.style.display='flex';
     } else if(presPreviousScreen==='video'){
       if(videoScreen)videoScreen.style.display='flex';
+    } else if(presPreviousScreen==='games'){
+      if(gamesScreen)gamesScreen.style.display='flex';
     } else {
       if(mainLayoutEl)mainLayoutEl.style.display='flex';
     }
@@ -5318,6 +5321,10 @@ function togglePlusPresentation(){
     } else if(videoScreen&&videoScreen.style.display==='flex'){
       presPreviousScreen='video';
       videoScreen.style.display='none';
+    } else if(gamesScreen&&gamesScreen.style.display==='flex'){
+      presPreviousScreen='games';
+      closeGameViewerUI();
+      gamesScreen.style.display='none';
     } else if(welcomeIntro&&welcomeIntro.style.display==='flex'){
       presPreviousScreen='welcome';
       welcomeIntro.style.display='none';
