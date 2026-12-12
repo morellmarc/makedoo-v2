@@ -41,6 +41,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
   </div>
   <div><label id="lVoice"></label><div class="seg"><button id="vf" class="on"></button><button id="vm"></button></div></div>
   <label class="chk"><input type="checkbox" id="bg"><span id="lBg"></span></label>
+  <div><label id="lSubs"></label><select id="subs"></select></div>
   <div><label id="lPin"></label><input type="password" id="pin" autocomplete="off"></div>
   <button class="btn" id="go" disabled></button>
   <div id="err1" class="info err hide"></div>
@@ -58,9 +59,11 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <div id="s3" class="card hide">
   <div class="info" id="doneMsg"></div>
   <video id="vid" controls playsinline></video>
+  <div class="small hide" id="subsHint"></div>
   <a class="btn green" id="save"></a>
   <button class="btn sec" id="share"></button>
   <a class="btn sec" id="srt" target="_blank"></a>
+  <a class="btn sec" id="srt2" target="_blank"></a>
   <button class="btn sec" id="again"></button>
 </div>
 
@@ -332,8 +335,52 @@ a.btn{display:block;text-align:center;text-decoration:none}
     return { trak: box('trak', tkhd, mdia), movieDur };
   }
 
+  const LANG3 = { fr: 'fra', en: 'eng', mk: 'mkd', es: 'spa', de: 'deu', it: 'ita', tr: 'tur', sq: 'sqi', sr: 'srp', bg: 'bul', el: 'ell', pt: 'por', ro: 'ron', hu: 'hun', pl: 'pol', nl: 'nld', ru: 'rus' };
+  const packLang = (c) => { c = (LANG3[c] || c || 'und').toLowerCase(); return ((c.charCodeAt(0) - 0x60) << 10) | ((c.charCodeAt(1) - 0x60) << 5) | (c.charCodeAt(2) - 0x60); };
+  // Sous-titres : cues [{s,e,t}] en secondes → échantillons tx3g (mov_text), un échantillon vide dans les silences
+  function buildSubSamples(cues, totalSec) {
+    const TS = 1000, samples = [];
+    let t = 0;
+    const push = (txt, dur) => {
+      if (dur <= 0) return;
+      const b = enc(txt); const u = new Uint8Array(2 + b.length); u[0] = (b.length >> 8) & 255; u[1] = b.length & 255; u.set(b, 2);
+      samples.push({ data: u, dur });
+    };
+    for (const c of cues) {
+      const s0 = Math.max(t, Math.round(c.s * TS)), e0 = Math.max(s0 + 1, Math.round(c.e * TS));
+      if (s0 > t) push('', s0 - t);
+      let txt = String(c.t || '').replace(/\r/g, ''); const b = enc(txt); if (b.length > 60000) txt = txt.slice(0, 15000);
+      push(txt, e0 - s0); t = e0;
+    }
+    const end = Math.round(totalSec * TS); if (end > t) push('', end - t);
+    return { samples, TS, durMs: samples.reduce((a, x) => a + x.dur, 0) };
+  }
+  function buildSubTrak(sub, trackId, movieTimescale, offset, altGroup, enabled) {
+    const { samples, TS, durMs } = sub.built;
+    const movieDur = Math.round(durMs / TS * movieTimescale);
+    const matrix = cat([U32(0x10000), U32(0), U32(0), U32(0), U32(0x10000), U32(0), U32(0), U32(0), U32(0x40000000)]);
+    const tkhd = fullbox('tkhd', 0, enabled ? 7 : 6, U32(0), U32(0), U32(trackId), U32(0), U32(movieDur), Z(8), U16(0), U16(altGroup), U16(0), U16(0), matrix, U32(0), U32(0));
+    const mdhd = fullbox('mdhd', 0, 0, U32(0), U32(0), U32(TS), U32(durMs), U16(packLang(sub.lang)), U16(0));
+    const hdlr = fullbox('hdlr', 0, 0, U32(0), enc('sbtl'), Z(12), enc('SubtitleHandler\0'));
+    const nmhd = fullbox('nmhd', 0, 0);
+    const dinf = box('dinf', fullbox('dref', 0, 0, U32(1), fullbox('url ', 0, 1)));
+    const ftab = box('ftab', U16(1), U16(1), new Uint8Array([10]), enc('Sans-Serif'));
+    const tx3g = box('tx3g', Z(6), U16(1), U32(0), new Uint8Array([1, 0xff]), new Uint8Array([0, 0, 0, 0]), U16(0), U16(0), U16(0), U16(0),
+      U16(0), U16(0), U16(1), new Uint8Array([0, 18]), new Uint8Array([255, 255, 255, 255]), ftab);
+    const stsd = fullbox('stsd', 0, 0, U32(1), tx3g);
+    const rl = []; for (const x of samples) { const l = rl[rl.length - 1]; if (l && l.d === x.dur) l.n++; else rl.push({ n: 1, d: x.dur }); }
+    const stts = fullbox('stts', 0, 0, U32(rl.length), ...rl.map((r) => cat([U32(r.n), U32(r.d)])));
+    const stsc = fullbox('stsc', 0, 0, U32(1), U32(1), U32(samples.length), U32(1));
+    const sz = new Uint8Array(samples.length * 4); const dvs = new DataView(sz.buffer); samples.forEach((x, i) => dvs.setUint32(i * 4, x.data.length));
+    const stsz = fullbox('stsz', 0, 0, U32(0), U32(samples.length), sz);
+    const co64 = fullbox('co64', 0, 0, U32(1), U64(offset));
+    const stbl = box('stbl', stsd, stts, stsc, stsz, co64);
+    return box('trak', tkhd, box('mdia', mdhd, hdlr, box('minf', nmhd, dinf, stbl)));
+  }
+
   // Remplace la piste audio de `file` par l'AAC (ADTS) de `adtsBuf` → Blob MP4
-  async function replaceAudio(file, adtsBuf) {
+  async function replaceAudio(file, adtsBuf, subs) {
+    subs = (subs || []).filter((x) => x && x.cues && x.cues.length);
     const { moovBox, dv, moov } = await loadMoov(file);
     const ad = parseAdts(adtsBuf);
     const kids = parseBoxes(dv, moov.start + moov.hdr, moov.end);
@@ -359,17 +406,28 @@ a.btn{display:block;text-align:center;text-decoration:none}
     for (const at of [0, Math.floor(fileSize / 2), Math.max(0, fileSize - 4096)]) await file.slice(at, Math.min(fileSize, at + 4096)).arrayBuffer();
     const payload = new Uint8Array(ad.frames.reduce((s, f) => s + f.len, 0));
     let q = 0; for (const f of ad.frames) { payload.set(ad.u.subarray(f.off, f.off + f.len), q); q += f.len; }
-    const mdatHdr = payload.length + 8 > 0xffffffff ? cat([U32(1), enc('mdat'), U64(payload.length + 16)]) : cat([U32(payload.length + 8), enc('mdat')]);
+    // pistes de sous-titres : leurs échantillons sont placés après l'audio dans le même mdat
+    const audioSec = ad.frames.length * 1024 / ad.sampleRate;
+    const subParts = []; let subLen = 0;
+    for (const sb of subs) {
+      sb.built = buildSubSamples(sb.cues, audioSec);
+      sb.rel = payload.length + subLen;
+      for (const x of sb.built.samples) { subParts.push(x.data); subLen += x.data.length; }
+    }
+    const allLen = payload.length + subLen;
+    const mdatHdr = allLen + 8 > 0xffffffff ? cat([U32(1), enc('mdat'), U64(allLen + 16)]) : cat([U32(allLen + 8), enc('mdat')]);
     const payloadOffset = fileSize + mdatHdr.length;
     const newId = maxId + 1;
     const { trak } = buildAudioTrak(ad, newId, movieTimescale, payloadOffset);
     const mvhdBytes = new Uint8Array(dv.buffer, dv.byteOffset + mvhd.start, mvhd.size).slice();
     new DataView(mvhdBytes.buffer).setUint32(nextIdOff - mvhd.start, newId + 1);
-    const newMoov = box('moov', mvhdBytes, ...keep, trak);
+    const subTraks = subs.map((sb, i) => buildSubTrak(sb, newId + 1 + i, movieTimescale, payloadOffset + sb.rel, 2, i === 0));
+    new DataView(mvhdBytes.buffer).setUint32(nextIdOff - mvhd.start, newId + 1 + subs.length);
+    const newMoov = box('moov', mvhdBytes, ...keep, trak, ...subTraks);
     const free = enc('free');
     return new Blob([
       file.slice(0, moovBox.start + 4), free, file.slice(moovBox.start + 8, fileSize),
-      mdatHdr, payload, newMoov,
+      mdatHdr, payload, ...subParts, newMoov,
     ], { type: 'video/mp4' });
   }
 
@@ -394,33 +452,35 @@ const LANGS=[['fr-FR','Français'],['en-US','English'],['mk-MK','Македон�
 const TXT={
 fr:{sub:"Doublez une vidéo de votre téléphone dans une autre langue",pick:"🎬 Choisir une vidéo",from:"Langue de la vidéo",to:"Traduire vers",voice:"Voix",woman:"👩 Femme",man:"👨 Homme",bg:"Garder le son d'origine en fond (atténué)",pin:"Code d'accès",go:"Lancer le doublage",
  s1:"Lecture de l'audio de la vidéo",s2:"Envoi au serveur",s3:"Doublage (parole → traduction → voix)",s4:"Réception de la voix",s5:"Montage de la nouvelle vidéo",
- tip:"Gardez l'écran allumé et cette page ouverte. Pour une vidéo d'une heure, comptez de 10 à 30 minutes.",cancel:"Annuler",done:"Votre vidéo doublée est prête.",save:"💾 Enregistrer la vidéo",share:"📤 Partager",srt:"📝 Sous-titres (.srt)",again:"Nouveau doublage",
+ tip:"Gardez l'écran allumé et cette page ouverte. Pour une vidéo d'une heure, comptez de 10 à 30 minutes.",cancel:"Annuler",done:"Votre vidéo doublée est prête.",save:"💾 Enregistrer la vidéo",share:"📤 Partager",srt:"📝 .srt (langue doublée)",again:"Nouveau doublage",
  wrongPin:"Code d'accès incorrect.",noaudio:"Cette vidéo n'a pas de piste audio.",unsupported:"Format audio non pris en charge ({c}). Utilisez une vidéo MP4 ou MOV avec un son AAC.",badfile:"Fichier vidéo illisible (format MP4/MOV standard requis, sans fragmentation).",
- resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",gone:"Le téléphone a retiré l’accès à la vidéo. Le doublage est conservé : choisissez à nouveau la même vidéo pour terminer le montage.",repick:"Choisir à nouveau la vidéo",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
+ resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",lSubs:"Sous-titres dans la vidéo",sNone:"Aucun",sDst:"Langue doublée",sSrc:"Langue d\u2019origine",sBoth:"Les deux langues",srt2:"📝 .srt (langue d\u2019origine)",subsHint:"Sous-titres : activez-les dans votre lecteur vidéo.",gone:"Le téléphone a retiré l’accès à la vidéo. Le doublage est conservé : choisissez à nouveau la même vidéo pour terminer le montage.",repick:"Choisir à nouveau la vidéo",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
  retry:"Réessayer",net:"Problème de réseau : {e}",sameLang:"Choisissez deux langues différentes.",mb:"Mo",gb:"Go",min:"min",srvbusy:"Serveur occupé",stepAudio:"Lecture de l'audio {p} %",stepUp:"Envoi {p} %",stepDown:"Réception {p} %",stepMux:"Montage…",elapsed:"Temps écoulé : {t}",file:"Vidéo"},
 en:{sub:"Dub a video from your phone into another language",pick:"🎬 Choose a video",from:"Video language",to:"Translate to",voice:"Voice",woman:"👩 Woman",man:"👨 Man",bg:"Keep the original sound in the background (lowered)",pin:"Access code",go:"Start dubbing",
  s1:"Reading the video's audio",s2:"Uploading to the server",s3:"Dubbing (speech → translation → voice)",s4:"Receiving the voice",s5:"Building the new video",
- tip:"Keep the screen on and this page open. For a one-hour video, allow 10 to 30 minutes.",cancel:"Cancel",done:"Your dubbed video is ready.",save:"💾 Save the video",share:"📤 Share",srt:"📝 Subtitles (.srt)",again:"New dubbing",
+ tip:"Keep the screen on and this page open. For a one-hour video, allow 10 to 30 minutes.",cancel:"Cancel",done:"Your dubbed video is ready.",save:"💾 Save the video",share:"📤 Share",srt:"📝 .srt (dubbed language)",again:"New dubbing",
  wrongPin:"Wrong access code.",noaudio:"This video has no audio track.",unsupported:"Audio format not supported ({c}). Use an MP4 or MOV video with AAC sound.",badfile:"Unreadable video file (a standard, non-fragmented MP4/MOV is required).",
- resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",gone:"The phone has withdrawn access to the video. The dubbing is kept: choose the same video again to finish the assembly.",repick:"Choose the video again",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
+ resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",lSubs:"Subtitles in the video",sNone:"None",sDst:"Dubbed language",sSrc:"Original language",sBoth:"Both languages",srt2:"📝 .srt (original language)",subsHint:"Subtitles: turn them on in your video player.",gone:"The phone has withdrawn access to the video. The dubbing is kept: choose the same video again to finish the assembly.",repick:"Choose the video again",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
  retry:"Try again",net:"Network problem: {e}",sameLang:"Choose two different languages.",mb:"MB",gb:"GB",min:"min",srvbusy:"Server busy",stepAudio:"Reading audio {p}%",stepUp:"Uploading {p}%",stepDown:"Receiving {p}%",stepMux:"Building…",elapsed:"Elapsed: {t}",file:"Video"},
 mk:{sub:"Дублирајте видео од вашиот телефон на друг јазик",pick:"🎬 Изберете видео",from:"Јазик на видеото",to:"Преведи на",voice:"Глас",woman:"👩 Жена",man:"👨 Маж",bg:"Задржи го оригиналниот звук во позадина (намален)",pin:"Код за пристап",go:"Започни дублирање",
  s1:"Читање на звукот од видеото",s2:"Праќање до серверот",s3:"Дублирање (говор → превод → глас)",s4:"Примање на гласот",s5:"Монтажа на новото видео",
- tip:"Оставете го екранот вклучен и страницава отворена. За видео од еден час сметајте 10 до 30 минути.",cancel:"Откажи",done:"Вашето дублирано видео е готово.",save:"💾 Зачувај го видеото",share:"📤 Сподели",srt:"📝 Титлови (.srt)",again:"Ново дублирање",
+ tip:"Оставете го екранот вклучен и страницава отворена. За видео од еден час сметајте 10 до 30 минути.",cancel:"Откажи",done:"Вашето дублирано видео е готово.",save:"💾 Зачувај го видеото",share:"📤 Сподели",srt:"📝 .srt (јазик на дублажот)",again:"Ново дублирање",
  wrongPin:"Погрешен код за пристап.",noaudio:"Ова видео нема звучна патека.",unsupported:"Аудио форматот не е поддржан ({c}). Користете MP4 или MOV видео со AAC звук.",badfile:"Видео датотеката не може да се прочита (потребен е стандарден MP4/MOV).",
- resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",gone:"Телефонот го повлече пристапот до видеото. Дублирањето е зачувано: изберете го повторно истото видео за да го завршите монтирањето.",repick:"Изберете го видеото повторно",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
+ resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",lSubs:"Титлови во видеото",sNone:"Без титлови",sDst:"Јазик на дублажот",sSrc:"Оригинален јазик",sBoth:"Двата јазика",srt2:"📝 .srt (оригинален јазик)",subsHint:"Титлови: вклучете ги во вашиот видео плеер.",gone:"Телефонот го повлече пристапот до видеото. Дублирањето е зачувано: изберете го повторно истото видео за да го завршите монтирањето.",repick:"Изберете го видеото повторно",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
  retry:"Обидете се повторно",net:"Проблем со мрежата: {e}",sameLang:"Изберете два различни јазика.",mb:"МБ",gb:"ГБ",min:"мин",srvbusy:"Серверот е зафатен",stepAudio:"Читање на звукот {p} %",stepUp:"Праќање {p} %",stepDown:"Примање {p} %",stepMux:"Монтажа…",elapsed:"Изминато време: {t}",file:"Видео"}};
 const $=id=>document.getElementById(id);
 let UI='en';(function(){let q=null;try{q=new URLSearchParams(location.search).get('lang')}catch(e){}
  const c=String(q||localStorage.getItem('studio-ui')||navigator.language||'en').toLowerCase().slice(0,2);UI=TXT[c]?c:'en'})();
 const t=(k,p)=>{let s=(TXT[UI][k]!==undefined?TXT[UI][k]:TXT.en[k])||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
-function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('again').textContent=t('again');$('tip').textContent=t('tip');
+function fillSubs(){const sel=$('subs'),cur=sel.value||localStorage.getItem('studio-subs')||'dst';
+  sel.innerHTML='';for(const [v,k] of [['dst','sDst'],['src','sSrc'],['both','sBoth'],['none','sNone']]){const o=document.createElement('option');o.value=v;o.textContent=t(k);sel.appendChild(o)}sel.value=cur}
+function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('srt2').textContent=t('srt2');$('subsHint').textContent=t('subsHint');$('lSubs').textContent=t('lSubs');fillSubs();$('again').textContent=t('again');$('tip').textContent=t('tip');
   $('steps').innerHTML=['s1','s2','s3','s4','s5'].map((k,i)=>'<div class="st" id="st'+(i+1)+'"><i>○</i><span>'+t(k)+'</span></div>').join('');document.documentElement.lang=UI}
 function fillLangs(){const o=LANGS.map(([c,n])=>'<option value="'+c+'">'+n+'</option>').join('');$('from').innerHTML=o;$('to').innerHTML=o;
   const ui={fr:'fr-FR',en:'en-US',mk:'mk-MK'}[UI]||'en-US';
   $('from').value=localStorage.getItem('studio-from')||(ui==='en-US'?'fr-FR':'en-US');$('to').value=localStorage.getItem('studio-to')||ui;
   if($('from').value===$('to').value)$('to').value=$('from').value==='fr-FR'?'en-US':'fr-FR'}
-let file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
+let lastCues=null,file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
 const fmtSize=b=>b>=1073741824?(b/1073741824).toFixed(2)+' '+t('gb'):(b/1048576).toFixed(0)+' '+t('mb');
 const fmtDur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+'h ':'')+String(m).padStart(h?2:1,'0')+'m '+String(x).padStart(2,'0')+'s'};
 const show=id=>{['s1','s2','s3'].forEach(x=>$(x).classList.toggle('hide',x!==id))};
@@ -461,10 +521,10 @@ $('go').onclick=async()=>{
   $('err1').classList.add('hide');
   const src=$('from').value,dst=$('to').value;if(src===dst){showErr('err1',t('sameLang'));return}
   const pin=$('pin').value.trim();if(!pin){showErr('err1',t('pin'));return}
-  localStorage.setItem('studio-pin',pin);localStorage.setItem('studio-from',src);localStorage.setItem('studio-to',dst);
+  localStorage.setItem('studio-pin',pin);localStorage.setItem('studio-subs',$('subs').value);localStorage.setItem('studio-from',src);localStorage.setItem('studio-to',dst);
   try{await api('/studio/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})})}
   catch(e){showErr('err1',e.status===403?t('wrongPin'):t('net',{e:e.message}));return}
-  cancelled=false;t0=Date.now();job={name:file.name,size:file.size,src,dst,gender,bg:$('bg').checked?1:0,pin};
+  cancelled=false;t0=Date.now();job={name:file.name,size:file.size,src,dst,gender,bg:$('bg').checked?1:0,subs:$('subs').value,pin};
   show('s2');$('err2').classList.add('hide');setBar(0);texts();lock();
   try{
     setStep(1,t('stepAudio',{p:0}));
@@ -499,13 +559,23 @@ async function followJob(){
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(total){const p=got/total;setStep(4,t('stepDown',{p:Math.round(p*100)}));setBar(90+p*3)}}
   const buf=await new Blob(parts).arrayBuffer();
   setStep(5,t('stepMux'));setBar(95);
-  const out=await Mp4Lib.replaceAudio(file,buf);
+  let subs=[];lastCues=null;
+  const mode=job.subs||'none';
+  if(mode!=='none'){try{
+    const c=await api('/studio/subs/'+job.id);
+    const L=job.dst.slice(0,2),S=job.src.slice(0,2);
+    const mk=(k)=>({lang:k==='dst'?L:S,cues:c[k]||[]});
+    subs=mode==='dst'?[mk('dst')]:mode==='src'?[mk('src')]:[mk('dst'),mk('src')];
+    lastCues=subs.map(x=>({lang:x.lang,cues:x.cues}))}catch(e){if(e.status===404)throw e;subs=[]}}
+  const out=await Mp4Lib.replaceAudio(file,buf,subs);
   setBar(100);finish(out);
 }
 async function resumeJob(){
   show('s2');texts();t0=Date.now();cancelled=false;lock();$('banner').classList.add('hide');$('err2').classList.add('hide');$('cancel').onclick=doCancel;$('cancel').textContent=t('cancel');
   try{setStep(3,'');await followJob()}catch(e){fail(e)}
 }
+const vttT=x=>{const h=Math.floor(x/3600),m=Math.floor(x%3600/60),sec=(x%60).toFixed(3).padStart(6,'0');return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+sec};
+const vtt=cues=>'WEBVTT\n\n'+cues.map(c=>vttT(c.s)+' --> '+vttT(c.e)+'\n'+c.t+'\n').join('\n');
 function finish(blob){
   const lastId=job.id,lastDst=job.dst;
   unlock();clearJob();
@@ -513,6 +583,10 @@ function finish(blob){
   const url=URL.createObjectURL(blob);
   $('vid').src=url;$('save').href=url;$('save').download=name;
   $('srt').href=API_BASE+'/studio/srt/'+(lastId||'');$('srt').classList.toggle('hide',!lastId);
+  $('srt2').href=API_BASE+'/studio/srt/'+(lastId||'')+'?lang=src';$('srt2').classList.toggle('hide',!lastId);
+  const v=$('vid');[...v.querySelectorAll('track')].forEach(x=>{try{URL.revokeObjectURL(x.src)}catch(e){}x.remove()});
+  (lastCues||[]).forEach((tr,i)=>{const tk=document.createElement('track');tk.kind='subtitles';tk.srclang=tr.lang;tk.label=(i===0?'':'')+tr.lang.toUpperCase();tk.src=URL.createObjectURL(new Blob([vtt(tr.cues)],{type:'text/vtt'}));if(i===0)tk.default=true;v.appendChild(tk)});
+  $('subsHint').classList.toggle('hide',!(lastCues&&lastCues.length));
   const f=new File([blob],name,{type:'video/mp4'});
   const canShare=navigator.canShare&&navigator.canShare({files:[f]});
   $('share').classList.toggle('hide',!canShare);$('share').onclick=()=>navigator.share({files:[f],title:name}).catch(()=>{});
