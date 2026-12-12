@@ -200,7 +200,12 @@ a.btn{display:block;text-align:center;text-decoration:none}
     return { error: 'noaudio' };
   }
 
+  const moovCache = new WeakMap();
   async function loadMoov(file) {
+    if (moovCache.has(file)) return moovCache.get(file);
+    const r = await loadMoov0(file); moovCache.set(file, r); return r;
+  }
+  async function loadMoov0(file) {
     const top = await topLevel(file);
     const moovBox = top.find((b) => b.type === 'moov');
     if (!moovBox) throw new Error('moov');
@@ -350,6 +355,8 @@ a.btn{display:block;text-align:center;text-decoration:none}
       keep.push(new Uint8Array(dv.buffer, dv.byteOffset + k.start, k.size));
     }
     const fileSize = file.size;
+    // Le téléphone peut retirer l'accès au fichier après plusieurs minutes : on le vérifie maintenant (début, milieu, fin)
+    for (const at of [0, Math.floor(fileSize / 2), Math.max(0, fileSize - 4096)]) await file.slice(at, Math.min(fileSize, at + 4096)).arrayBuffer();
     const payload = new Uint8Array(ad.frames.reduce((s, f) => s + f.len, 0));
     let q = 0; for (const f of ad.frames) { payload.set(ad.u.subarray(f.off, f.off + f.len), q); q += f.len; }
     const mdatHdr = payload.length + 8 > 0xffffffff ? cat([U32(1), enc('mdat'), U64(payload.length + 16)]) : cat([U32(payload.length + 8), enc('mdat')]);
@@ -389,19 +396,19 @@ fr:{sub:"Doublez une vidéo de votre téléphone dans une autre langue",pick:"�
  s1:"Lecture de l'audio de la vidéo",s2:"Envoi au serveur",s3:"Doublage (parole → traduction → voix)",s4:"Réception de la voix",s5:"Montage de la nouvelle vidéo",
  tip:"Gardez l'écran allumé et cette page ouverte. Pour une vidéo d'une heure, comptez de 10 à 30 minutes.",cancel:"Annuler",done:"Votre vidéo doublée est prête.",save:"💾 Enregistrer la vidéo",share:"📤 Partager",srt:"📝 Sous-titres (.srt)",again:"Nouveau doublage",
  wrongPin:"Code d'accès incorrect.",noaudio:"Cette vidéo n'a pas de piste audio.",unsupported:"Format audio non pris en charge ({c}). Utilisez une vidéo MP4 ou MOV avec un son AAC.",badfile:"Fichier vidéo illisible (format MP4/MOV standard requis, sans fragmentation).",
- resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
+ resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",gone:"Le téléphone a retiré l’accès à la vidéo. Le doublage est conservé : choisissez à nouveau la même vidéo pour terminer le montage.",repick:"Choisir à nouveau la vidéo",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
  retry:"Réessayer",net:"Problème de réseau : {e}",sameLang:"Choisissez deux langues différentes.",mb:"Mo",gb:"Go",min:"min",srvbusy:"Serveur occupé",stepAudio:"Lecture de l'audio {p} %",stepUp:"Envoi {p} %",stepDown:"Réception {p} %",stepMux:"Montage…",elapsed:"Temps écoulé : {t}",file:"Vidéo"},
 en:{sub:"Dub a video from your phone into another language",pick:"🎬 Choose a video",from:"Video language",to:"Translate to",voice:"Voice",woman:"👩 Woman",man:"👨 Man",bg:"Keep the original sound in the background (lowered)",pin:"Access code",go:"Start dubbing",
  s1:"Reading the video's audio",s2:"Uploading to the server",s3:"Dubbing (speech → translation → voice)",s4:"Receiving the voice",s5:"Building the new video",
  tip:"Keep the screen on and this page open. For a one-hour video, allow 10 to 30 minutes.",cancel:"Cancel",done:"Your dubbed video is ready.",save:"💾 Save the video",share:"📤 Share",srt:"📝 Subtitles (.srt)",again:"New dubbing",
  wrongPin:"Wrong access code.",noaudio:"This video has no audio track.",unsupported:"Audio format not supported ({c}). Use an MP4 or MOV video with AAC sound.",badfile:"Unreadable video file (a standard, non-fragmented MP4/MOV is required).",
- resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
+ resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",gone:"The phone has withdrawn access to the video. The dubbing is kept: choose the same video again to finish the assembly.",repick:"Choose the video again",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
  retry:"Try again",net:"Network problem: {e}",sameLang:"Choose two different languages.",mb:"MB",gb:"GB",min:"min",srvbusy:"Server busy",stepAudio:"Reading audio {p}%",stepUp:"Uploading {p}%",stepDown:"Receiving {p}%",stepMux:"Building…",elapsed:"Elapsed: {t}",file:"Video"},
 mk:{sub:"Дублирајте видео од вашиот телефон на друг јазик",pick:"🎬 Изберете видео",from:"Јазик на видеото",to:"Преведи на",voice:"Глас",woman:"👩 Жена",man:"👨 Маж",bg:"Задржи го оригиналниот звук во позадина (намален)",pin:"Код за пристап",go:"Започни дублирање",
  s1:"Читање на звукот од видеото",s2:"Праќање до серверот",s3:"Дублирање (говор → превод → глас)",s4:"Примање на гласот",s5:"Монтажа на новото видео",
  tip:"Оставете го екранот вклучен и страницава отворена. За видео од еден час сметајте 10 до 30 минути.",cancel:"Откажи",done:"Вашето дублирано видео е готово.",save:"💾 Зачувај го видеото",share:"📤 Сподели",srt:"📝 Титлови (.srt)",again:"Ново дублирање",
  wrongPin:"Погрешен код за пристап.",noaudio:"Ова видео нема звучна патека.",unsupported:"Аудио форматот не е поддржан ({c}). Користете MP4 или MOV видео со AAC звук.",badfile:"Видео датотеката не може да се прочита (потребен е стандарден MP4/MOV).",
- resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
+ resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",gone:"Телефонот го повлече пристапот до видеото. Дублирањето е зачувано: изберете го повторно истото видео за да го завршите монтирањето.",repick:"Изберете го видеото повторно",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
  retry:"Обидете се повторно",net:"Проблем со мрежата: {e}",sameLang:"Изберете два различни јазика.",mb:"МБ",gb:"ГБ",min:"мин",srvbusy:"Серверот е зафатен",stepAudio:"Читање на звукот {p} %",stepUp:"Праќање {p} %",stepDown:"Примање {p} %",stepMux:"Монтажа…",elapsed:"Изминато време: {t}",file:"Видео"}};
 const $=id=>document.getElementById(id);
 let UI='en';(function(){let q=null;try{q=new URLSearchParams(location.search).get('lang')}catch(e){}
@@ -423,7 +430,7 @@ $('pick').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;$('err1').classList.add('hide');
   const pend=(job&&job.resume)?job:null;
-  if(pend){ if(f.name!==pend.name||f.size!==pend.size){showErr('err1',t('mismatch'));return} file=f;job=pend;pend.resume=false;await resumeJob();return}
+  if(pend){ if(f.name!==pend.name||f.size!==pend.size){showErr($('s1').classList.contains('hide')?'err2':'err1',t('mismatch'));return} file=f;job=pend;pend.resume=false;await resumeJob();return}
   file=null;probeInfo=null;$('go').disabled=true;
   const box=$('fileInfo');box.classList.remove('hide');box.textContent='…';
   try{probeInfo=await Mp4Lib.probe(f);file=f;
@@ -470,7 +477,10 @@ $('go').onclick=async()=>{
     await followJob();
   }catch(e){fail(e)}
 };
-function fail(e){if(cancelled)return;unlock();const m=e.status===403?t('wrongPin'):e.status===429?(t('srvbusy')+' — '+e.message):e.message==='network'?t('net',{e:''}):e.message;
+function fail(e){if(cancelled)return;unlock();
+  if(job&&job.id&&(e.name==='NotReadableError'||e.name==='NotFoundError'||e.name==='SecurityError')){
+    job.resume=true;saveJob();showErr('err2',t('gone'));$('cancel').textContent=t('repick');$('cancel').onclick=()=>$('file').click();return}
+  const m=e.status===403?t('wrongPin'):e.status===429?(t('srvbusy')+' — '+e.message):e.message==='network'?t('net',{e:''}):e.message;
   showErr('err2',m);$('cancel').textContent=t('retry');$('cancel').onclick=()=>{$('cancel').onclick=doCancel;$('cancel').textContent=t('cancel');clearJob();show('s1')}}
 async function followJob(){
   setStep(3,'');
@@ -493,7 +503,7 @@ async function followJob(){
   setBar(100);finish(out);
 }
 async function resumeJob(){
-  show('s2');texts();t0=Date.now();cancelled=false;lock();$('banner').classList.add('hide');
+  show('s2');texts();t0=Date.now();cancelled=false;lock();$('banner').classList.add('hide');$('err2').classList.add('hide');$('cancel').onclick=doCancel;$('cancel').textContent=t('cancel');
   try{setStep(3,'');await followJob()}catch(e){fail(e)}
 }
 function finish(blob){
