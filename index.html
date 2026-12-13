@@ -5273,6 +5273,7 @@ function populateWelcomeIntro(showStartBtn,startLabel){
   if(showStartBtn){
     html+='<div style="padding:20px 0"><button class="action-btn green solid" onclick="event.stopPropagation();startSession()">▶ '+startLabel+'</button></div>';
   }
+  html+=creditHtml();
   el.innerHTML=html;
   const wrap=document.getElementById('welcome-intro');
   if(wrap)wrap.scrollTop=0;
@@ -5340,6 +5341,7 @@ function togglePlusPresentation(){
     let html=lines.filter(l=>l.trim()).map(l=>'<div style="margin-bottom:16px">'+l.replace(/</g,'&lt;')+'</div>').join('');
     html+=tutoButtonsHtml();
     html+='<button id="pres-login-btn" class="setting-btn" style="background:linear-gradient(135deg,#F5A623,#E65100);width:auto;padding:7px 16px;font-size:12px;margin-top:8px;margin-left:8px;box-shadow:0 2px 8px rgba(230,81,0,0.4);display:'+(S.hasAccess?'none':'inline-block')+'" onclick="event.stopPropagation();showOv(\'ov-setup\')">🔑 '+t('createAccount')+'</button>';
+    html+=creditHtml();
     if(el)el.innerHTML=html;
     const scrollWrap=el&&el.parentElement;
     if(scrollWrap)scrollWrap.scrollTop=0;
@@ -6197,6 +6199,13 @@ async function saveHomeLink(kind){
     customInfoText[{pdf:'pdfLinks',audio:'audioLinks',video:'videoLinks'}[kind]]=data.links;
     statusEl.textContent=id?'✅ Enregistré':'✅ Bouton retiré';statusEl.style.color='var(--green-text)';
   }catch(e){statusEl.textContent='❌ Erreur de connexion';statusEl.style.color='var(--red-text)';}
+}
+
+// Mention discrète de l'outil de développement (sous le texte de présentation)
+function creditHtml(){
+  const m={fr:'Réalisé avec Claude (Anthropic)',en:'Built with Claude (Anthropic)',mk:'Направено со Claude (Anthropic)',es:'Creado con Claude (Anthropic)',de:'Entwickelt mit Claude (Anthropic)',it:'Realizzato con Claude (Anthropic)',tr:'Claude (Anthropic) ile geliştirildi',sq:'Krijuar me Claude (Anthropic)',sr:'Направљено уз Claude (Anthropic)',bg:'Създадено с Claude (Anthropic)',el:'Δημιουργήθηκε με το Claude (Anthropic)',pt:'Feito com Claude (Anthropic)',ro:'Realizat cu Claude (Anthropic)',hu:'Készült a Claude (Anthropic) segítségével',pl:'Stworzone z Claude (Anthropic)',nl:'Gemaakt met Claude (Anthropic)',ru:'Создано с помощью Claude (Anthropic)'};
+  const txt=m[S.uiLang]||m.en;
+  return '<div style="margin:22px 0 6px;font-size:12px;text-align:center;color:var(--muted)"><a href="https://www.anthropic.com" target="_blank" rel="noopener" style="color:inherit" onclick="event.stopPropagation()">'+txt+'</a></div>';
 }
 
 // Retourne le texte à afficher : personnalisé si présent, sinon traduction par défaut
