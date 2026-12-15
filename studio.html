@@ -34,11 +34,11 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <div id="banner" class="banner hide"><span id="bannerTxt"></span><button class="btn sec" id="bannerBtn"></button></div>
 
 <div id="s1" class="card">
-  <div><label id="lMode"></label><div class="seg"><button id="mPlay"></button><button id="mDub" class="on"></button><button id="mSubs"></button></div></div>
+  <video id="pv" class="hide" controls playsinline preload="metadata" style="width:100%;max-height:46vh;border-radius:12px;background:#000"></video>
+  <div><label id="lMode"></label><div class="seg"><button id="mDub" class="on"></button><button id="mSubs"></button></div></div>
   <input type="file" id="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*" class="hide">
   <button class="btn" id="pick"></button>
   <div id="fileInfo" class="info hide"></div>
-  <video id="pv" class="hide" controls playsinline preload="metadata" style="width:100%;max-height:46vh;border-radius:12px;background:#000"></video>
   <div class="row" id="boxLang">
     <div><label id="lFrom"></label><select id="from"></select></div>
     <button class="swap" id="swap" title="⇄">⇄</button>
@@ -551,18 +551,18 @@ let UI='en';(function(){let q=null;try{q=new URLSearchParams(location.search).ge
 const t=(k,p)=>{let s=(TXT[UI][k]!==undefined?TXT[UI][k]:TXT.en[k])||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 function fillSubs(){const sel=$('subs'),cur=sel.value||localStorage.getItem('studio-subs')||'dst';
   sel.innerHTML='';for(const [v,k] of [['dst','sDst'],['src','sSrc'],['both','sBoth'],['none','sNone']].filter(x=>!(mode==='subs'&&x[0]==='none'))){const o=document.createElement('option');o.value=v;o.textContent=(mode==='subs'&&k==='sDst')?t('sDstS'):t(k);sel.appendChild(o)}sel.value=[...sel.options].some(o=>o.value===cur)?cur:'dst'}
-let mode=['play','subs','dub'].includes(localStorage.getItem('studio-mode'))?localStorage.getItem('studio-mode'):'dub';let playFile=null,probeErrMsg='',pvUrl=null,subNote='',noPlayNote='';
+let mode=['subs','dub'].includes(localStorage.getItem('studio-mode'))?localStorage.getItem('studio-mode'):'dub';let playFile=null,probeErrMsg='',pvUrl=null,subNote='',noPlayNote='';
 const setOff=(id,off)=>{const e=$(id);e.classList.toggle('off',off);e.querySelectorAll('button,input,select').forEach(x=>x.disabled=off)};
 function refreshGo(){$('go').disabled=mode==='play'?!playFile:!file}
 function renderProbeErr(){if(probeErrMsg&&mode!=='play')showErr('err1',probeErrMsg);else $('err1').classList.add('hide')}
 function applyMode(){
   const sb=mode==='subs',pl=mode==='play';
-  $('mPlay').classList.toggle('on',pl);$('mDub').classList.toggle('on',mode==='dub');$('mSubs').classList.toggle('on',sb);
+  $('mDub').classList.toggle('on',mode==='dub');$('mSubs').classList.toggle('on',sb);
   setOff('boxVoice',sb||pl);setOff('boxBg',sb||pl);setOff('boxLang',pl);setOff('boxSubs',pl);setOff('boxPin',pl);
   $('lTo').textContent=sb?t('toSubs'):t('to');$('go').textContent=pl?t('goPlay'):sb?t('goSubs'):t('go');
   fillSubs();hintUpdate();refreshGo();renderProbeErr()}
 function hintUpdate(){const same=$('from').value===$('to').value;if(mode==='play'){$('hint').textContent=t('hintPlay');return}$('hint').textContent=same?t(mode==='subs'?'sameSubs':'sameDub'):(mode==='subs'?t('hintSubs'):t('hintDub'))}
-function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('srt2').textContent=t('srt2');$('subsHint').textContent=t('subsHint');$('lSubs').textContent=t('lSubs');$('lMode').textContent=t('lMode');$('credit').textContent=t('credit');$('mPlay').textContent=t('mPlay');$('mDub').textContent=t('mDub');$('mSubs').textContent=t('mSubs');applyMode();$('again').textContent=t('again');$('tip').textContent=t('tip');
+function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('srt2').textContent=t('srt2');$('subsHint').textContent=t('subsHint');$('lSubs').textContent=t('lSubs');$('lMode').textContent=t('lMode');$('credit').textContent=t('credit');$('mDub').textContent=t('mDub');$('mSubs').textContent=t('mSubs');applyMode();$('again').textContent=t('again');$('tip').textContent=t('tip');
   $('steps').innerHTML=['s1','s2',mode==='subs'?'s3b':'s3',mode==='subs'?'s4b':'s4',mode==='subs'?'s5b':'s5'].map((k,i)=>'<div class="st" id="st'+(i+1)+'"><i>○</i><span>'+t(k)+'</span></div>').join('');document.documentElement.lang=UI}
 function fillLangs(){const o=LANGS.map(([c,n])=>'<option value="'+c+'">'+n+'</option>').join('');$('from').innerHTML=o;$('to').innerHTML=o;
   const ui={fr:'fr-FR',en:'en-US',mk:'mk-MK'}[UI]||'en-US';
@@ -601,7 +601,6 @@ function showPlayer(f){
     subNote=t('subsIn',{n:list.map(tr=>(LANGS.find(x=>x[0].slice(0,2)===(L3[tr.lang]||tr.lang))||[])[1]||tr.lang).join(', ')});infoRefresh()}).catch(()=>{})}
 $('swap').onclick=()=>{const a=$('from').value;$('from').value=$('to').value;$('to').value=a;hintUpdate()};
 $('from').onchange=$('to').onchange=hintUpdate;
-$('mPlay').onclick=()=>{mode='play';localStorage.setItem('studio-mode',mode);applyMode()};
 $('mDub').onclick=()=>{mode='dub';localStorage.setItem('studio-mode',mode);applyMode()};
 $('mSubs').onclick=()=>{mode='subs';localStorage.setItem('studio-mode',mode);applyMode()};
 $('vf').onclick=()=>{gender='f';$('vf').classList.add('on');$('vm').classList.remove('on')};
