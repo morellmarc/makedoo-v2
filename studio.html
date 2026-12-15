@@ -11,7 +11,7 @@ select,input[type=password],input[type=text]{width:100%;padding:12px;border-radi
 .btn.sec{background:#fff;color:#16264d;border:2px solid #cfdcf7;font-weight:700;font-size:16px}
 .btn.green{background:#2a9d5c}.btn:disabled{opacity:.45}
 .swap{border:2px solid #cfdcf7;background:#fff;border-radius:12px;width:44px;height:46px;font-size:20px;color:#16264d}
-.seg{display:flex;gap:8px}.seg button{flex:1;border:2px solid #cfdcf7;border-radius:12px;background:#fff;padding:12px;font:700 16px system-ui;color:#16264d}.seg button.on{background:#2F5FD6;border-color:#2F5FD6;color:#fff}
+.seg{display:flex;gap:8px}.seg button{flex:1;min-width:0;border:2px solid #cfdcf7;border-radius:12px;background:#fff;padding:12px 4px;font:700 15px system-ui;color:#16264d}.seg button.on{background:#2F5FD6;border-color:#2F5FD6;color:#fff}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:500;color:#16264d}.chk input{width:22px;height:22px;flex:none;margin-top:1px}
 .info{font-size:14px;color:#16264d;background:#EAF1FF;border-radius:12px;padding:10px;line-height:1.35;word-break:break-word}
 .err{background:#ffe3e0;color:#8a1c12}
@@ -34,11 +34,12 @@ a.btn{display:block;text-align:center;text-decoration:none}
 <div id="banner" class="banner hide"><span id="bannerTxt"></span><button class="btn sec" id="bannerBtn"></button></div>
 
 <div id="s1" class="card">
-  <div><label id="lMode"></label><div class="seg"><button id="mDub" class="on"></button><button id="mSubs"></button></div></div>
+  <div><label id="lMode"></label><div class="seg"><button id="mPlay"></button><button id="mDub" class="on"></button><button id="mSubs"></button></div></div>
   <input type="file" id="file" accept="video/mp4,video/quicktime,video/x-m4v,video/*" class="hide">
   <button class="btn" id="pick"></button>
   <div id="fileInfo" class="info hide"></div>
-  <div class="row">
+  <video id="pv" class="hide" controls playsinline preload="metadata" style="width:100%;max-height:46vh;border-radius:12px;background:#000"></video>
+  <div class="row" id="boxLang">
     <div><label id="lFrom"></label><select id="from"></select></div>
     <button class="swap" id="swap" title="⇄">⇄</button>
     <div><label id="lTo"></label><select id="to"></select></div>
@@ -46,8 +47,8 @@ a.btn{display:block;text-align:center;text-decoration:none}
   <div class="small" id="hint" style="min-height:3.9em;display:flex;align-items:center;justify-content:center"></div>
   <div id="boxVoice"><label id="lVoice"></label><div class="seg"><button id="vf" class="on"></button><button id="vm"></button></div></div>
   <label class="chk" id="boxBg"><input type="checkbox" id="bg"><span id="lBg"></span></label>
-  <div><label id="lSubs"></label><select id="subs"></select></div>
-  <div><label id="lPin"></label><input type="password" id="pin" autocomplete="off"></div>
+  <div id="boxSubs"><label id="lSubs"></label><select id="subs"></select></div>
+  <div id="boxPin"><label id="lPin"></label><input type="password" id="pin" autocomplete="off"></div>
   <button class="btn" id="go" disabled></button>
   <div id="err1" class="info err hide"></div>
 </div>
@@ -63,7 +64,6 @@ a.btn{display:block;text-align:center;text-decoration:none}
 
 <div id="s3" class="card hide">
   <div class="info" id="doneMsg"></div>
-  <div class="small" id="diag" style="text-align:center;margin:6px 0;word-break:break-word"></div>
   <video id="vid" controls playsinline></video>
   <div class="small hide" id="subsHint"></div>
   <a class="btn green" id="save"></a>
@@ -442,6 +442,73 @@ a.btn{display:block;text-align:center;text-decoration:none}
   }
 
   // Vérification rapide : la vidéo a-t-elle une piste audio AAC exploitable ?
+  // Lit les pistes de sous-titres intégrées (tx3g / mov_text) d'un MP4 : [{ lang (ISO 639-2), cues:[{s,e,t}] }]
+  async function readSubtitles(file) {
+    let m; try { m = await loadMoov(file); } catch (e) { return []; }
+    const { dv, moov } = m; const out = [];
+    for (const trak of children(dv, moov, 'trak')) {
+      try {
+        const mdia = child(dv, trak, 'mdia'); const hdlr = child(dv, mdia, 'hdlr');
+        const ht = fourcc(dv, hdlr.start + 16);
+        if (ht !== 'sbtl' && ht !== 'text' && ht !== 'subt') continue;
+        const mdhd = child(dv, mdia, 'mdhd'); const mv = dv.getUint8(mdhd.start + 8);
+        const ts = mv === 1 ? dv.getUint32(mdhd.start + 28) : dv.getUint32(mdhd.start + 20);
+        const lc = dv.getUint16(mv === 1 ? mdhd.start + 40 : mdhd.start + 28);
+        const lang = lc ? String.fromCharCode(((lc >> 10) & 31) + 0x60, ((lc >> 5) & 31) + 0x60, (lc & 31) + 0x60) : 'und';
+        const stbl = child(dv, child(dv, mdia, 'minf'), 'stbl');
+        const stsd = child(dv, stbl, 'stsd');
+        const entry = parseBoxes(dv, stsd.start + stsd.hdr + 8, stsd.end)[0];
+        if (!entry || entry.type !== 'tx3g') continue;
+        // durées
+        const stts = child(dv, stbl, 'stts'); const nStts = dv.getUint32(stts.start + 12);
+        const durs = [];
+        for (let i = 0; i < nStts; i++) { const n = dv.getUint32(stts.start + 16 + i * 8), d = dv.getUint32(stts.start + 20 + i * 8); for (let k = 0; k < n; k++) durs.push(d); }
+        // tailles + blocs
+        const stsz = child(dv, stbl, 'stsz'); const fixed = dv.getUint32(stsz.start + 12), count = dv.getUint32(stsz.start + 16);
+        const sizes = new Uint32Array(count); for (let i = 0; i < count; i++) sizes[i] = fixed || dv.getUint32(stsz.start + 20 + i * 4);
+        const stsc = child(dv, stbl, 'stsc'); const nStsc = dv.getUint32(stsc.start + 12); const runs = [];
+        for (let i = 0; i < nStsc; i++) runs.push({ first: dv.getUint32(stsc.start + 16 + i * 12), spc: dv.getUint32(stsc.start + 20 + i * 12) });
+        let offsets; const stco = child(dv, stbl, 'stco'), co64 = child(dv, stbl, 'co64');
+        if (stco) { const n = dv.getUint32(stco.start + 12); offsets = new Array(n); for (let i = 0; i < n; i++) offsets[i] = dv.getUint32(stco.start + 16 + i * 4); }
+        else if (co64) { const n = dv.getUint32(co64.start + 12); offsets = new Array(n); for (let i = 0; i < n; i++) offsets[i] = u64(dv, co64.start + 16 + i * 8); }
+        else continue;
+        const chunks = []; let si = 0, ri = 0;
+        for (let c = 0; c < offsets.length; c++) {
+          while (ri + 1 < runs.length && runs[ri + 1].first <= c + 1) ri++;
+          const first = si, cs = []; for (let k = 0; k < runs[ri].spc && si < count; k++) cs.push(sizes[si++]);
+          chunks.push({ offset: offsets[c], sizes: cs, first });
+        }
+        // lecture parallèle des blocs
+        const texts = new Array(count); let next = 0;
+        const dec8 = new TextDecoder('utf-8'), dec16 = new TextDecoder('utf-16be');
+        const worker = async () => {
+          for (;;) {
+            const ci = next++; if (ci >= chunks.length) return;
+            const c = chunks[ci]; const total = c.sizes.reduce((a, b) => a + b, 0); if (!total) continue;
+            const buf = new Uint8Array(await file.slice(c.offset, c.offset + total).arrayBuffer());
+            let p = 0;
+            c.sizes.forEach((sz, k) => {
+              if (sz >= 2) {
+                const n = Math.min((buf[p] << 8) | buf[p + 1], sz - 2); const body = buf.subarray(p + 2, p + 2 + n);
+                texts[c.first + k] = n >= 2 && body[0] === 0xfe && body[1] === 0xff ? dec16.decode(body.subarray(2)) : dec8.decode(body);
+              }
+              p += sz;
+            });
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(8, chunks.length) }, worker));
+        const cues = []; let t = 0;
+        for (let i = 0; i < count; i++) {
+          const d = durs[i] || 0, tx = (texts[i] || '').replace(/\r/g, '').trim();
+          if (tx) cues.push({ s: t / ts, e: (t + d) / ts, t: tx });
+          t += d;
+        }
+        if (cues.length) out.push({ lang, cues });
+      } catch (e) { /* piste illisible : ignorée */ }
+    }
+    return out;
+  }
+
   async function probe(file) {
     const { dv, moov } = await loadMoov(file);
     const a = analyseAudio(dv, moov);
@@ -450,7 +517,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
     return { seconds: a.samples * 1024 / a.cfg.sr, sampleRate: a.cfg.sr, channels: a.cfg.ch };
   }
 
-  const api = { extractAudio, replaceAudio, parseAdts, topLevel, probe };
+  const api = { extractAudio, replaceAudio, parseAdts, topLevel, probe, readSubtitles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Mp4Lib = api;
 })(typeof self !== 'undefined' ? self : this);
 
@@ -464,19 +531,19 @@ fr:{sub:"Doublez une vidéo de votre téléphone dans une autre langue",pick:"�
  s1:"Lecture de l'audio de la vidéo",s2:"Envoi au serveur",s3:"Doublage (parole → traduction → voix)",s4:"Réception de la voix",s5:"Montage de la nouvelle vidéo",
  tip:"Gardez l'écran allumé et cette page ouverte. Pour une vidéo d'une heure, comptez de 10 à 30 minutes.",cancel:"Annuler",done:"Votre vidéo doublée est prête.",save:"💾 Enregistrer la vidéo",share:"📤 Partager",srt:"📝 .srt (langue doublée)",again:"Nouveau doublage",
  wrongPin:"Code d'accès incorrect.",noaudio:"Cette vidéo n'a pas de piste audio.",unsupported:"Format audio non pris en charge ({c}). Utilisez une vidéo MP4 ou MOV avec un son AAC.",badfile:"Fichier vidéo illisible (format MP4/MOV standard requis, sans fragmentation).",
- resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",credit:"Réalisé avec Claude (Anthropic)",hintDub:"La voix d’origine est remplacée par une voix de synthèse dans la langue choisie.",goSubs:"Lancer les sous-titres",sDstS:"Langue choisie",lMode:"Que voulez-vous faire ?",mDub:"🎙️ Doubler la voix",mSubs:"📝 Sous-titres seuls",toSubs:"Sous-titres en",sameDub:"Même langue : la voix d’origine est remplacée par une voix de synthèse.",sameSubs:"Même langue : les paroles sont transcrites en sous-titres.",hintSubs:"La voix d’origine est conservée ; seuls les sous-titres sont ajoutés.",s3b:"Reconnaissance de la parole et traduction",s4b:"Récupération des sous-titres",s5b:"Ajout des sous-titres à la vidéo",doneS:"Votre vidéo sous-titrée est prête.",nosubs:"Aucun sous-titre n’a pu être produit.",lSubs:"Sous-titres dans la vidéo",sNone:"Aucun",sDst:"Langue doublée",sSrc:"Langue d\u2019origine",sBoth:"Les deux langues",srt2:"📝 .srt (langue d\u2019origine)",subsHint:"Sous-titres : activez-les dans votre lecteur vidéo.",gone:"Le téléphone a retiré l’accès à la vidéo. Le doublage est conservé : choisissez à nouveau la même vidéo pour terminer le montage.",repick:"Choisir à nouveau la vidéo",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
+ resume:"Un doublage de « {name} » a été lancé. Choisissez à nouveau cette vidéo pour le terminer.",resumeBtn:"Reprendre",mPlay:"▶ Lire",goPlay:"▶ Lire la vidéo",hintPlay:"Lecture directe de la vidéo choisie, avec ses sous-titres intégrés s’il y en a.",noplay:"lecture impossible ici : ouvrez la vidéo avec le lecteur du téléphone.",subsIn:"sous-titres intégrés : {n}",credit:"Réalisé avec Claude (Anthropic)",hintDub:"La voix d’origine est remplacée par une voix de synthèse dans la langue choisie.",goSubs:"Lancer les sous-titres",sDstS:"Langue choisie",lMode:"Que voulez-vous faire ?",mDub:"🎙️ Doubler",mSubs:"📝 Sous-titres",toSubs:"Sous-titres en",sameDub:"Même langue : la voix d’origine est remplacée par une voix de synthèse.",sameSubs:"Même langue : les paroles sont transcrites en sous-titres.",hintSubs:"La voix d’origine est conservée ; seuls les sous-titres sont ajoutés.",s3b:"Reconnaissance de la parole et traduction",s4b:"Récupération des sous-titres",s5b:"Ajout des sous-titres à la vidéo",doneS:"Votre vidéo sous-titrée est prête.",nosubs:"Aucun sous-titre n’a pu être produit.",lSubs:"Sous-titres dans la vidéo",sNone:"Aucun",sDst:"Langue doublée",sSrc:"Langue d\u2019origine",sBoth:"Les deux langues",srt2:"📝 .srt (langue d\u2019origine)",subsHint:"Sous-titres : activez-les dans votre lecteur vidéo.",gone:"Le téléphone a retiré l’accès à la vidéo. Le doublage est conservé : choisissez à nouveau la même vidéo pour terminer le montage.",repick:"Choisir à nouveau la vidéo",mismatch:"Ce n'est pas la même vidéo que celle du doublage en cours.",expired:"Ce doublage a expiré sur le serveur : relancez-le.",
  retry:"Réessayer",net:"Problème de réseau : {e}",sameLang:"Choisissez deux langues différentes.",mb:"Mo",gb:"Go",min:"min",srvbusy:"Serveur occupé",stepAudio:"Lecture de l'audio {p} %",stepUp:"Envoi {p} %",stepDown:"Réception {p} %",stepMux:"Montage…",elapsed:"Temps écoulé : {t}",file:"Vidéo"},
 en:{sub:"Dub a video from your phone into another language",pick:"🎬 Choose a video",from:"Video language",to:"Translate to",voice:"Voice",woman:"👩 Woman",man:"👨 Man",bg:"Keep the original sound in the background (lowered)",pin:"Access code",go:"Start dubbing",
  s1:"Reading the video's audio",s2:"Uploading to the server",s3:"Dubbing (speech → translation → voice)",s4:"Receiving the voice",s5:"Building the new video",
  tip:"Keep the screen on and this page open. For a one-hour video, allow 10 to 30 minutes.",cancel:"Cancel",done:"Your dubbed video is ready.",save:"💾 Save the video",share:"📤 Share",srt:"📝 .srt (dubbed language)",again:"New dubbing",
  wrongPin:"Wrong access code.",noaudio:"This video has no audio track.",unsupported:"Audio format not supported ({c}). Use an MP4 or MOV video with AAC sound.",badfile:"Unreadable video file (a standard, non-fragmented MP4/MOV is required).",
- resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",credit:"Built with Claude (Anthropic)",hintDub:"The original voice is replaced by a synthetic voice in the chosen language.",goSubs:"Start the subtitles",sDstS:"Chosen language",lMode:"What do you want to do?",mDub:"🎙️ Dub the voice",mSubs:"📝 Subtitles only",toSubs:"Subtitles in",sameDub:"Same language: the original voice is replaced by a synthetic voice.",sameSubs:"Same language: the speech is transcribed as subtitles.",hintSubs:"The original voice is kept; only subtitles are added.",s3b:"Speech recognition and translation",s4b:"Retrieving the subtitles",s5b:"Adding the subtitles to the video",doneS:"Your subtitled video is ready.",nosubs:"No subtitles could be produced.",lSubs:"Subtitles in the video",sNone:"None",sDst:"Dubbed language",sSrc:"Original language",sBoth:"Both languages",srt2:"📝 .srt (original language)",subsHint:"Subtitles: turn them on in your video player.",gone:"The phone has withdrawn access to the video. The dubbing is kept: choose the same video again to finish the assembly.",repick:"Choose the video again",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
+ resume:"A dubbing of “{name}” was started. Choose that video again to finish it.",resumeBtn:"Resume",mPlay:"▶ Play",goPlay:"▶ Play the video",hintPlay:"Plays the chosen video directly, with its built-in subtitles if any.",noplay:"cannot be played here: open the video with the phone’s player.",subsIn:"built-in subtitles: {n}",credit:"Built with Claude (Anthropic)",hintDub:"The original voice is replaced by a synthetic voice in the chosen language.",goSubs:"Start the subtitles",sDstS:"Chosen language",lMode:"What do you want to do?",mDub:"🎙️ Dub",mSubs:"📝 Subtitles",toSubs:"Subtitles in",sameDub:"Same language: the original voice is replaced by a synthetic voice.",sameSubs:"Same language: the speech is transcribed as subtitles.",hintSubs:"The original voice is kept; only subtitles are added.",s3b:"Speech recognition and translation",s4b:"Retrieving the subtitles",s5b:"Adding the subtitles to the video",doneS:"Your subtitled video is ready.",nosubs:"No subtitles could be produced.",lSubs:"Subtitles in the video",sNone:"None",sDst:"Dubbed language",sSrc:"Original language",sBoth:"Both languages",srt2:"📝 .srt (original language)",subsHint:"Subtitles: turn them on in your video player.",gone:"The phone has withdrawn access to the video. The dubbing is kept: choose the same video again to finish the assembly.",repick:"Choose the video again",mismatch:"This is not the same video as the dubbing in progress.",expired:"This dubbing has expired on the server: start it again.",
  retry:"Try again",net:"Network problem: {e}",sameLang:"Choose two different languages.",mb:"MB",gb:"GB",min:"min",srvbusy:"Server busy",stepAudio:"Reading audio {p}%",stepUp:"Uploading {p}%",stepDown:"Receiving {p}%",stepMux:"Building…",elapsed:"Elapsed: {t}",file:"Video"},
 mk:{sub:"Дублирајте видео од вашиот телефон на друг јазик",pick:"🎬 Изберете видео",from:"Јазик на видеото",to:"Преведи на",voice:"Глас",woman:"👩 Жена",man:"👨 Маж",bg:"Задржи го оригиналниот звук во позадина (намален)",pin:"Код за пристап",go:"Започни дублирање",
  s1:"Читање на звукот од видеото",s2:"Праќање до серверот",s3:"Дублирање (говор → превод → глас)",s4:"Примање на гласот",s5:"Монтажа на новото видео",
  tip:"Оставете го екранот вклучен и страницава отворена. За видео од еден час сметајте 10 до 30 минути.",cancel:"Откажи",done:"Вашето дублирано видео е готово.",save:"💾 Зачувај го видеото",share:"📤 Сподели",srt:"📝 .srt (јазик на дублажот)",again:"Ново дублирање",
  wrongPin:"Погрешен код за пристап.",noaudio:"Ова видео нема звучна патека.",unsupported:"Аудио форматот не е поддржан ({c}). Користете MP4 или MOV видео со AAC звук.",badfile:"Видео датотеката не може да се прочита (потребен е стандарден MP4/MOV).",
- resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",credit:"Направено со Claude (Anthropic)",hintDub:"Оригиналниот глас се заменува со синтетички глас на избраниот јазик.",goSubs:"Започни со титлови",sDstS:"Избраниот јазик",lMode:"Што сакате да направите?",mDub:"🎙️ Дублирај го гласот",mSubs:"📝 Само титлови",toSubs:"Титлови на",sameDub:"Ист јазик: оригиналниот глас се заменува со синтетички глас.",sameSubs:"Ист јазик: говорот се транскрибира во титлови.",hintSubs:"Оригиналниот глас се задржува; се додаваат само титлови.",s3b:"Препознавање на говор и превод",s4b:"Преземање на титловите",s5b:"Додавање титлови во видеото",doneS:"Вашето видео со титлови е готово.",nosubs:"Не можеа да се создадат титлови.",lSubs:"Титлови во видеото",sNone:"Без титлови",sDst:"Јазик на дублажот",sSrc:"Оригинален јазик",sBoth:"Двата јазика",srt2:"📝 .srt (оригинален јазик)",subsHint:"Титлови: вклучете ги во вашиот видео плеер.",gone:"Телефонот го повлече пристапот до видеото. Дублирањето е зачувано: изберете го повторно истото видео за да го завршите монтирањето.",repick:"Изберете го видеото повторно",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
+ resume:"Започнато е дублирање на „{name}“. Изберете го повторно тоа видео за да го завршите.",resumeBtn:"Продолжи",mPlay:"▶ Пушти",goPlay:"▶ Пушти го видеото",hintPlay:"Директно пуштање на избраното видео, со вградени титлови ако има.",noplay:"не може да се пушти тука: отворете го видеото со плеерот на телефонот.",subsIn:"вградени титлови: {n}",credit:"Направено со Claude (Anthropic)",hintDub:"Оригиналниот глас се заменува со синтетички глас на избраниот јазик.",goSubs:"Започни со титлови",sDstS:"Избраниот јазик",lMode:"Што сакате да направите?",mDub:"🎙️ Дублирај",mSubs:"📝 Титлови",toSubs:"Титлови на",sameDub:"Ист јазик: оригиналниот глас се заменува со синтетички глас.",sameSubs:"Ист јазик: говорот се транскрибира во титлови.",hintSubs:"Оригиналниот глас се задржува; се додаваат само титлови.",s3b:"Препознавање на говор и превод",s4b:"Преземање на титловите",s5b:"Додавање титлови во видеото",doneS:"Вашето видео со титлови е готово.",nosubs:"Не можеа да се создадат титлови.",lSubs:"Титлови во видеото",sNone:"Без титлови",sDst:"Јазик на дублажот",sSrc:"Оригинален јазик",sBoth:"Двата јазика",srt2:"📝 .srt (оригинален јазик)",subsHint:"Титлови: вклучете ги во вашиот видео плеер.",gone:"Телефонот го повлече пристапот до видеото. Дублирањето е зачувано: изберете го повторно истото видео за да го завршите монтирањето.",repick:"Изберете го видеото повторно",mismatch:"Ова не е истото видео како во дублирањето во тек.",expired:"Ова дублирање истече на серверот: започнете повторно.",
  retry:"Обидете се повторно",net:"Проблем со мрежата: {e}",sameLang:"Изберете два различни јазика.",mb:"МБ",gb:"ГБ",min:"мин",srvbusy:"Серверот е зафатен",stepAudio:"Читање на звукот {p} %",stepUp:"Праќање {p} %",stepDown:"Примање {p} %",stepMux:"Монтажа…",elapsed:"Изминато време: {t}",file:"Видео"}};
 const $=id=>document.getElementById(id);
 let UI='en';(function(){let q=null;try{q=new URLSearchParams(location.search).get('lang')}catch(e){}
@@ -484,19 +551,24 @@ let UI='en';(function(){let q=null;try{q=new URLSearchParams(location.search).ge
 const t=(k,p)=>{let s=(TXT[UI][k]!==undefined?TXT[UI][k]:TXT.en[k])||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 function fillSubs(){const sel=$('subs'),cur=sel.value||localStorage.getItem('studio-subs')||'dst';
   sel.innerHTML='';for(const [v,k] of [['dst','sDst'],['src','sSrc'],['both','sBoth'],['none','sNone']].filter(x=>!(mode==='subs'&&x[0]==='none'))){const o=document.createElement('option');o.value=v;o.textContent=(mode==='subs'&&k==='sDst')?t('sDstS'):t(k);sel.appendChild(o)}sel.value=[...sel.options].some(o=>o.value===cur)?cur:'dst'}
-let mode=localStorage.getItem('studio-mode')==='subs'?'subs':'dub';
+let mode=['play','subs','dub'].includes(localStorage.getItem('studio-mode'))?localStorage.getItem('studio-mode'):'dub';let playFile=null,probeErrMsg='',pvUrl=null,subNote='',noPlayNote='';
+const setOff=(id,off)=>{const e=$(id);e.classList.toggle('off',off);e.querySelectorAll('button,input,select').forEach(x=>x.disabled=off)};
+function refreshGo(){$('go').disabled=mode==='play'?!playFile:!file}
+function renderProbeErr(){if(probeErrMsg&&mode!=='play')showErr('err1',probeErrMsg);else $('err1').classList.add('hide')}
 function applyMode(){
-  const sb=mode==='subs';$('mDub').classList.toggle('on',!sb);$('mSubs').classList.toggle('on',sb);
-  for(const id of ['boxVoice','boxBg']){$(id).classList.toggle('off',sb);$(id).querySelectorAll('button,input').forEach(x=>x.disabled=sb)}
-  $('lTo').textContent=sb?t('toSubs'):t('to');$('go').textContent=sb?t('goSubs'):t('go');fillSubs();hintUpdate()}
-function hintUpdate(){const same=$('from').value===$('to').value;$('hint').textContent=same?t(mode==='subs'?'sameSubs':'sameDub'):(mode==='subs'?t('hintSubs'):t('hintDub'))}
-function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('srt2').textContent=t('srt2');$('subsHint').textContent=t('subsHint');$('lSubs').textContent=t('lSubs');$('lMode').textContent=t('lMode');$('credit').textContent=t('credit');$('mDub').textContent=t('mDub');$('mSubs').textContent=t('mSubs');applyMode();$('again').textContent=t('again');$('tip').textContent=t('tip');
+  const sb=mode==='subs',pl=mode==='play';
+  $('mPlay').classList.toggle('on',pl);$('mDub').classList.toggle('on',mode==='dub');$('mSubs').classList.toggle('on',sb);
+  setOff('boxVoice',sb||pl);setOff('boxBg',sb||pl);setOff('boxLang',pl);setOff('boxSubs',pl);setOff('boxPin',pl);
+  $('lTo').textContent=sb?t('toSubs'):t('to');$('go').textContent=pl?t('goPlay'):sb?t('goSubs'):t('go');
+  fillSubs();hintUpdate();refreshGo();renderProbeErr()}
+function hintUpdate(){const same=$('from').value===$('to').value;if(mode==='play'){$('hint').textContent=t('hintPlay');return}$('hint').textContent=same?t(mode==='subs'?'sameSubs':'sameDub'):(mode==='subs'?t('hintSubs'):t('hintDub'))}
+function texts(){$('sub').textContent=t('sub');$('pick').textContent=t('pick');$('lFrom').textContent=t('from');$('lTo').textContent=t('to');$('lVoice').textContent=t('voice');$('vf').textContent=t('woman');$('vm').textContent=t('man');$('lBg').textContent=t('bg');$('lPin').textContent=t('pin');$('go').textContent=t('go');$('cancel').textContent=t('cancel');$('doneMsg').textContent=t('done');$('save').textContent=t('save');$('share').textContent=t('share');$('srt').textContent=t('srt');$('srt2').textContent=t('srt2');$('subsHint').textContent=t('subsHint');$('lSubs').textContent=t('lSubs');$('lMode').textContent=t('lMode');$('credit').textContent=t('credit');$('mPlay').textContent=t('mPlay');$('mDub').textContent=t('mDub');$('mSubs').textContent=t('mSubs');applyMode();$('again').textContent=t('again');$('tip').textContent=t('tip');
   $('steps').innerHTML=['s1','s2',mode==='subs'?'s3b':'s3',mode==='subs'?'s4b':'s4',mode==='subs'?'s5b':'s5'].map((k,i)=>'<div class="st" id="st'+(i+1)+'"><i>○</i><span>'+t(k)+'</span></div>').join('');document.documentElement.lang=UI}
 function fillLangs(){const o=LANGS.map(([c,n])=>'<option value="'+c+'">'+n+'</option>').join('');$('from').innerHTML=o;$('to').innerHTML=o;
   const ui={fr:'fr-FR',en:'en-US',mk:'mk-MK'}[UI]||'en-US';
   $('from').value=localStorage.getItem('studio-from')||(ui==='en-US'?'fr-FR':'en-US');$('to').value=localStorage.getItem('studio-to')||ui;
   if($('from').value===$('to').value)$('to').value=$('from').value==='fr-FR'?'en-US':'fr-FR'}
-let lastDiag=null,lastCues=null,file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
+let lastCues=null,file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
 const fmtSize=b=>b>=1073741824?(b/1073741824).toFixed(2)+' '+t('gb'):(b/1048576).toFixed(0)+' '+t('mb');
 const fmtDur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+'h ':'')+String(m).padStart(h?2:1,'0')+'m '+String(x).padStart(2,'0')+'s'};
 const show=id=>{['s1','s2','s3'].forEach(x=>$(x).classList.toggle('hide',x!==id))};
@@ -507,15 +579,29 @@ $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;$('err1').classList.add('hide');
   const pend=(job&&job.resume)?job:null;
   if(pend){ if(f.name!==pend.name||f.size!==pend.size){showErr($('s1').classList.contains('hide')?'err2':'err1',t('mismatch'));return} file=f;job=pend;pend.resume=false;await resumeJob();return}
-  file=null;probeInfo=null;$('go').disabled=true;
-  const box=$('fileInfo');box.classList.remove('hide');box.textContent='…';
-  try{probeInfo=await Mp4Lib.probe(f);file=f;
-    box.textContent=f.name+' · '+fmtSize(f.size)+' · '+fmtDur(probeInfo.seconds);$('go').disabled=false}
-  catch(e){const m=String(e.message||e);box.textContent=f.name;
-    showErr('err1',m==='NOAUDIO'?t('noaudio'):m.startsWith('UNSUPPORTED')?t('unsupported',{c:m.split(':').slice(1).join(':')}):t('badfile'))}
+  file=null;probeInfo=null;probeErrMsg='';playFile=f;refreshGo();renderProbeErr();
+  const box=$('fileInfo');box.classList.remove('hide');box.textContent='…';subNote='';noPlayNote='';
+  showPlayer(f);
+  const info=()=>box.textContent=f.name+' · '+fmtSize(f.size)+(probeInfo?' · '+fmtDur(probeInfo.seconds):'')+(subNote?' · '+subNote:'')+(noPlayNote?' · ⚠ '+noPlayNote:'');
+  infoRefresh=info;
+  try{probeInfo=await Mp4Lib.probe(f);file=f;info();refreshGo()}
+  catch(e){const m=String(e.message||e);info();
+    probeErrMsg=m==='NOAUDIO'?t('noaudio'):m.startsWith('UNSUPPORTED')?t('unsupported',{c:m.split(':').slice(1).join(':')}):t('badfile');renderProbeErr()}
 };
+let infoRefresh=()=>{};
+const L3={fra:'fr',fre:'fr',eng:'en',mkd:'mk',mac:'mk',spa:'es',deu:'de',ger:'de',ita:'it',tur:'tr',sqi:'sq',alb:'sq',srp:'sr',bul:'bg',ell:'el',gre:'el',por:'pt',ron:'ro',rum:'ro',hun:'hu',pol:'pl',nld:'nl',dut:'nl',rus:'ru'};
+function showPlayer(f){
+  const v=$('pv');try{if(pvUrl)URL.revokeObjectURL(pvUrl)}catch(e){}
+  [...v.querySelectorAll('track')].forEach(x=>{try{URL.revokeObjectURL(x.src)}catch(e){}x.remove()});
+  pvUrl=URL.createObjectURL(f);v.src=pvUrl;v.classList.remove('hide');
+  v.onerror=()=>{noPlayNote=t('noplay');infoRefresh()};
+  Mp4Lib.readSubtitles(f).then(list=>{if(playFile!==f||!list.length)return;
+    list.forEach((tr,i)=>{const c=L3[tr.lang]||tr.lang,nm=(LANGS.find(x=>x[0].slice(0,2)===c)||[])[1]||tr.lang.toUpperCase();
+      const tk=document.createElement('track');tk.kind='subtitles';tk.srclang=c.length===2?c:'und';tk.label=nm;tk.src=URL.createObjectURL(new Blob([vtt(tr.cues)],{type:'text/vtt'}));if(i===0)tk.default=true;v.appendChild(tk)});
+    subNote=t('subsIn',{n:list.map(tr=>(LANGS.find(x=>x[0].slice(0,2)===(L3[tr.lang]||tr.lang))||[])[1]||tr.lang).join(', ')});infoRefresh()}).catch(()=>{})}
 $('swap').onclick=()=>{const a=$('from').value;$('from').value=$('to').value;$('to').value=a;hintUpdate()};
 $('from').onchange=$('to').onchange=hintUpdate;
+$('mPlay').onclick=()=>{mode='play';localStorage.setItem('studio-mode',mode);applyMode()};
 $('mDub').onclick=()=>{mode='dub';localStorage.setItem('studio-mode',mode);applyMode()};
 $('mSubs').onclick=()=>{mode='subs';localStorage.setItem('studio-mode',mode);applyMode()};
 $('vf').onclick=()=>{gender='f';$('vf').classList.add('on');$('vm').classList.remove('on')};
@@ -537,6 +623,7 @@ async function api(path,opt){const r=await fetch(API_BASE+path,opt);let j={};try
 const tickTimer=setInterval(()=>{if(job&&t0&&!$('s2').classList.contains('hide')){$('tip').textContent=t('tip')+'  ·  '+t('elapsed',{t:fmtDur((Date.now()-t0)/1000)})}},1000);
 
 $('go').onclick=async()=>{
+  if(mode==='play'){const v=$('pv');try{v.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}v.play().catch(()=>{});return}
   $('err1').classList.add('hide');
   const src=$('from').value,dst=$('to').value;
   const pin=$('pin').value.trim();if(!pin){showErr('err1',t('pin'));return}
@@ -570,7 +657,7 @@ async function followJob(){
     if(st.state==='error')throw new Error(st.error||'error');
     if(st.state==='canceled')return;
     setBar(15+st.pct*0.75);$('pmsg').textContent=st.msg||'';
-    if(st.state==='done'){lastDiag=st.diag||null;break}
+    if(st.state==='done')break;
     await sleep(2000)}
   let buf=null;
   if(job.mode!=='subs'){
@@ -602,7 +689,7 @@ const vtt=cues=>'WEBVTT\n\n'+cues.map(c=>vttT(c.s)+' --> '+vttT(c.e)+'\n'+c.t+'\
 function finish(blob){
   const lastId=job.id,lastDst=job.dst,lastMode=job.mode;
   unlock();clearJob();
-  const base=file.name.replace(/\.[^.]+$/,'');const name=base+(lastMode==='subs'?'_sub':'_'+lastDst.slice(0,2))+'.mp4';$('doneMsg').textContent=t(lastMode==='subs'?'doneS':'done');{const d=lastDiag;$('diag').textContent=d?('🔊 '+(d.voice||'?')+' · Azure '+d.azure+' · repli '+d.azureFallback+' · Google '+d.google+(d.errors&&d.errors.length?' · ⚠ '+d.errors.join(' ; '):'')+(d.sample?' · « '+d.sample.dst+' »':'')):''}
+  const base=file.name.replace(/\.[^.]+$/,'');const name=base+(lastMode==='subs'?'_sub':'_'+lastDst.slice(0,2))+'.mp4';$('doneMsg').textContent=t(lastMode==='subs'?'doneS':'done');
   const url=URL.createObjectURL(blob);
   $('vid').src=url;$('save').href=url;$('save').download=name;
   $('srt').href=API_BASE+'/studio/srt/'+(lastId||'');$('srt').classList.toggle('hide',!lastId);
