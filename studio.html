@@ -63,6 +63,7 @@ a.btn{display:block;text-align:center;text-decoration:none}
 
 <div id="s3" class="card hide">
   <div class="info" id="doneMsg"></div>
+  <div class="small" id="diag" style="text-align:center;margin:6px 0;word-break:break-word"></div>
   <video id="vid" controls playsinline></video>
   <div class="small hide" id="subsHint"></div>
   <a class="btn green" id="save"></a>
@@ -495,7 +496,7 @@ function fillLangs(){const o=LANGS.map(([c,n])=>'<option value="'+c+'">'+n+'</op
   const ui={fr:'fr-FR',en:'en-US',mk:'mk-MK'}[UI]||'en-US';
   $('from').value=localStorage.getItem('studio-from')||(ui==='en-US'?'fr-FR':'en-US');$('to').value=localStorage.getItem('studio-to')||ui;
   if($('from').value===$('to').value)$('to').value=$('from').value==='fr-FR'?'en-US':'fr-FR'}
-let lastCues=null,file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
+let lastDiag=null,lastCues=null,file=null,probeInfo=null,gender='f',job=null,cancelled=false,wake=null,t0=0;
 const fmtSize=b=>b>=1073741824?(b/1073741824).toFixed(2)+' '+t('gb'):(b/1048576).toFixed(0)+' '+t('mb');
 const fmtDur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+'h ':'')+String(m).padStart(h?2:1,'0')+'m '+String(x).padStart(2,'0')+'s'};
 const show=id=>{['s1','s2','s3'].forEach(x=>$(x).classList.toggle('hide',x!==id))};
@@ -569,7 +570,7 @@ async function followJob(){
     if(st.state==='error')throw new Error(st.error||'error');
     if(st.state==='canceled')return;
     setBar(15+st.pct*0.75);$('pmsg').textContent=st.msg||'';
-    if(st.state==='done')break;
+    if(st.state==='done'){lastDiag=st.diag||null;break}
     await sleep(2000)}
   let buf=null;
   if(job.mode!=='subs'){
@@ -601,7 +602,7 @@ const vtt=cues=>'WEBVTT\n\n'+cues.map(c=>vttT(c.s)+' --> '+vttT(c.e)+'\n'+c.t+'\
 function finish(blob){
   const lastId=job.id,lastDst=job.dst,lastMode=job.mode;
   unlock();clearJob();
-  const base=file.name.replace(/\.[^.]+$/,'');const name=base+(lastMode==='subs'?'_sub':'_'+lastDst.slice(0,2))+'.mp4';$('doneMsg').textContent=t(lastMode==='subs'?'doneS':'done');
+  const base=file.name.replace(/\.[^.]+$/,'');const name=base+(lastMode==='subs'?'_sub':'_'+lastDst.slice(0,2))+'.mp4';$('doneMsg').textContent=t(lastMode==='subs'?'doneS':'done');{const d=lastDiag;$('diag').textContent=d?('🔊 '+(d.voice||'?')+' · Azure '+d.azure+' · repli '+d.azureFallback+' · Google '+d.google+(d.errors&&d.errors.length?' · ⚠ '+d.errors.join(' ; '):'')+(d.sample?' · « '+d.sample.dst+' »':'')):''}
   const url=URL.createObjectURL(blob);
   $('vid').src=url;$('save').href=url;$('save').download=name;
   $('srt').href=API_BASE+'/studio/srt/'+(lastId||'');$('srt').classList.toggle('hide',!lastId);
