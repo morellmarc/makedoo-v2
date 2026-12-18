@@ -159,7 +159,7 @@ const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/6
 async function linkFor(f){const j=await pc('getpublinkdownload',{code,fileid:f.fileid});return(/^https?:/.test(j.hosts[0])?'':'https://')+j.hosts[0]+j.path}
 async function play(list,i,startAt){
   clrErr();queue=list.slice();qi=i;retried=false;const f=queue[qi];
-  try{au.src=await linkFor(f)}catch(e){showErr(t('linkfail'));return}
+  try{au.src=await linkFor(f)}catch(e){showErr(t('linkfail')+' [lien : '+(e.message||e)+']');return}
   pendingSeek=startAt||0;au.play().catch(()=>{});
   $('player').classList.remove('hide');$('pt').textContent=f.title||strip(f.name);$('pa').textContent=sub(f);
   ls.set('music-last',{f,pos:0});
@@ -179,8 +179,8 @@ au.ontimeupdate=()=>{if(au.duration){$('seek').value=Math.round(au.currentTime/a
 au.onplay=()=>$('pp').textContent='⏸';au.onpause=()=>$('pp').textContent='▶';
 au.onended=()=>step(1);
 au.onerror=async()=>{ // lien expiré : on en redemande un et on reprend au même endroit
-  const f=queue[qi];if(!f||retried){showErr(t('linkfail'));return}
-  retried=true;const pos=au.currentTime||0;try{au.src=await linkFor(f);pendingSeek=pos;au.play().catch(()=>{})}catch(e){showErr(t('linkfail'))}};
+  const f=queue[qi];if(!f||retried){const c=au.error?au.error.code:0;showErr(t('linkfail')+' [lecture : code '+c+(au.error&&au.error.message?' '+au.error.message:'')+']');return}
+  retried=true;const pos=au.currentTime||0;try{au.src=await linkFor(f);pendingSeek=pos;au.play().catch(()=>{})}catch(e){showErr(t('linkfail')+' [lien : '+(e.message||e)+']')}};
 $('pp').onclick=()=>{if(!au.src){const l=ls.get('music-last',null);if(l)play([l.f],0,l.pos);return}au.paused?au.play():au.pause()};
 $('prev').onclick=()=>{if(au.currentTime>4)au.currentTime=0;else step(-1)};$('next').onclick=()=>step(1);
 $('seek').oninput=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration};
