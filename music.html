@@ -83,6 +83,8 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.pa
 let code=ls.get('music-code',''),tree=null,base=null,viaServer=false,path=[],queue=[],qi=-1,mode='browse',shuffle=ls.get('music-shuf',false),repeat=ls.get('music-rep',false),favs=ls.get('music-favs',[]),retried=false,pendingSeek=0;
 const nat=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
 const strip=n=>n.replace(/\.[^.]+$/,'');
+const label=f=>f.title?(f.trackno?f.trackno+'. ':'')+f.title:strip(f.name);
+const sub=f=>[f.artist||(f.path||[])[0]||'',f.album||(f.path||[])[1]||''].filter(Boolean).join(' › ');
 const showErr=m=>{$('err').textContent=m;$('err').classList.remove('hide')};const clrErr=()=>$('err').classList.add('hide');
 function parseCode(s){s=(s||'').trim();const m=s.match(/[?&]code=([A-Za-z0-9]+)/);if(m)return m[1];return /^[A-Za-z0-9]{20,100}$/.test(s)?s:''}
 
@@ -107,9 +109,9 @@ function norm(node,parents){ // renvoie {name,dirs:[],files:[]}
   const o={name:node.name,dirs:[],files:[]};
   for(const c of node.contents||[]){
     if(c.isfolder)o.dirs.push(norm(c,[...parents,node.name]));
-    else if(AUDIO.test(c.name)||/^audio\//.test(c.contenttype||''))o.files.push({fileid:String(c.fileid),name:c.name,size:c.size||0});
+    else if(AUDIO.test(c.name)||/^audio\//.test(c.contenttype||''))o.files.push({fileid:String(c.fileid),name:c.name,size:c.size||0,title:c.title||'',artist:c.artist||'',album:c.album||'',trackno:+c.trackno||0});
   }
-  o.dirs.sort(nat);o.files.sort(nat);return o}
+  o.dirs.sort(nat);o.files.sort(o.files.length&&o.files.every(f=>f.trackno)?((a,b)=>a.trackno-b.trackno||nat(a,b)):nat);return o}
 function descend(root){ // saute les dossiers enveloppes (un seul dossier, aucun fichier)
   while(root.dirs.length===1&&!root.files.length)root=root.dirs[0];return root}
 function countFiles(n){return n.files.length+n.dirs.reduce((a,d)=>a+countFiles(d),0)}
@@ -124,8 +126,8 @@ async function loadTree(){
 // ---------- affichage ----------
 function trackLi(f,list){
   const li=document.createElement('li');if(queue[qi]&&queue[qi].fileid===f.fileid)li.className='cur';
-  const nm=document.createElement('div');nm.className='nm';nm.textContent=strip(f.name);
-  if(f.path&&mode!=='browse'){const s=document.createElement('small');s.textContent=f.path.join(' › ');nm.appendChild(s)}
+  const nm=document.createElement('div');nm.className='nm';nm.textContent=label(f);
+  if(f.path&&mode!=='browse'){const s=document.createElement('small');s.textContent=sub(f);nm.appendChild(s)}
   nm.onclick=()=>play(list,list.indexOf(f));
   const st=document.createElement('button');const isFav=favs.some(x=>x.fileid===f.fileid);st.textContent=isFav?'★':'☆';st.className=isFav?'on':'';
   st.onclick=e=>{e.stopPropagation();toggleFav(f);render()};
@@ -134,7 +136,7 @@ function render(){
   const ul=$('list');ul.innerHTML='';$('empty').classList.add('hide');
   const q=$('q').value.trim().toLowerCase();let tracks;
   if(mode==='favs'){tracks=favs.slice();fill(tracks,t('favs'));return}
-  if(q){mode='search';tracks=allTracks(tree,[],[]).filter(f=>(f.path.join(' ')+' '+f.name).toLowerCase().includes(q));fill(tracks,t('results'));return}
+  if(q){mode='search';tracks=allTracks(tree,[],[]).filter(f=>(f.path.join(' ')+' '+f.name+' '+f.title+' '+f.artist+' '+f.album).toLowerCase().includes(q));fill(tracks,t('results'));return}
   mode='browse';const n=nodeAt(path);
   const crumb=$('crumb');crumb.innerHTML='';
   const mk=(txt,p)=>{const a=document.createElement('a');a.href='#';a.textContent=txt;a.onclick=e=>{e.preventDefault();path=p;render()};return a};
@@ -149,7 +151,7 @@ function fill(tracks,title){
   $('playAll').classList.toggle('hide',!tracks.length);$('playAll').onclick=()=>play(tracks,0);
   for(const f of tracks)$('list').appendChild(trackLi(f,tracks));
   if(!tracks.length){$('empty').textContent=mode==='favs'?t('nofav'):t('empty');$('empty').classList.remove('hide')}}
-function toggleFav(f){const i=favs.findIndex(x=>x.fileid===f.fileid);if(i>=0)favs.splice(i,1);else favs.push({fileid:f.fileid,name:f.name,size:f.size,path:f.path||[]});ls.set('music-favs',favs)}
+function toggleFav(f){const i=favs.findIndex(x=>x.fileid===f.fileid);if(i>=0)favs.splice(i,1);else favs.push({fileid:f.fileid,name:f.name,size:f.size,title:f.title||'',artist:f.artist||'',album:f.album||'',trackno:f.trackno||0,path:f.path||[]});ls.set('music-favs',favs)}
 
 // ---------- lecteur ----------
 const au=$('au');
@@ -159,9 +161,9 @@ async function play(list,i,startAt){
   clrErr();queue=list.slice();qi=i;retried=false;const f=queue[qi];
   try{au.src=await linkFor(f)}catch(e){showErr(t('linkfail'));return}
   pendingSeek=startAt||0;au.play().catch(()=>{});
-  $('player').classList.remove('hide');$('pt').textContent=strip(f.name);$('pa').textContent=(f.path||[]).join(' › ');
+  $('player').classList.remove('hide');$('pt').textContent=f.title||strip(f.name);$('pa').textContent=sub(f);
   ls.set('music-last',{f,pos:0});
-  if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:strip(f.name),artist:(f.path||[])[0]||'',album:(f.path||[])[1]||'Makedoo Music'})}
+  if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:f.title||strip(f.name),artist:f.artist||(f.path||[])[0]||'',album:f.album||(f.path||[])[1]||'Makedoo Music'})}
   render()}
 function step(d){
   if(!queue.length)return;
