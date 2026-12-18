@@ -101,7 +101,7 @@ async function pcServer(fn,params){
   if(j.result===0){if(j.base)base=j.base;return j}
   throw Object.assign(new Error('pcloud '+j.result+' '+(j.error||'')),{pc:true})}
 async function pc(fn,params){
-  if(!viaServer){try{return await pcDirect(fn,params)}catch(e){if(e.pc)throw e;viaServer=true}}
+  if(!viaServer){try{return await pcDirect(fn,params)}catch(e){if(e.pc&&!/ 7010 /.test(e.message+' '))throw e;viaServer=true}}
   return pcServer(fn,params)}
 
 // ---------- arbre ----------
