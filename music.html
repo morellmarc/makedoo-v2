@@ -1,4 +1,4 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#CFE1FF"><title>Makedoo Music</title>
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#CFE1FF"><meta name="referrer" content="no-referrer"><title>Makedoo Music</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font:16px system-ui,sans-serif;background:#CFE1FF;color:#16264d;margin:0 auto;max-width:520px;min-height:100dvh;padding:14px 14px 150px;display:flex;flex-direction:column;gap:12px}
@@ -80,7 +80,7 @@ const t=(k,p)=>{let s=(T[UI]&&T[UI][k]!==undefined?T[UI][k]:T.en[k])||k;if(p)for
 document.documentElement.lang=T[UI]?UI:'en';
 const AUDIO=/\.(flac|mp3|m4a|aac|ogg|oga|opus|wav|wma)$/i;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let code=ls.get('music-code',''),tree=null,base=null,viaServer=false,path=[],queue=[],qi=-1,mode='browse',shuffle=ls.get('music-shuf',false),repeat=ls.get('music-rep',false),favs=ls.get('music-favs',[]),retried=false,pendingSeek=0;
+let code=ls.get('music-code',''),tree=null,base=null,viaServer=false,path=[],queue=[],qi=-1,mode='browse',shuffle=ls.get('music-shuf',false),repeat=ls.get('music-rep',false),favs=ls.get('music-favs',[]),retried=false,pendingSeek=0,forceProxy=ls.get('music-proxy',false);
 const nat=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
 const strip=n=>n.replace(/\.[^.]+$/,'');
 const label=f=>f.title?(f.trackno?f.trackno+'. ':'')+f.title:strip(f.name);
@@ -156,10 +156,12 @@ function toggleFav(f){const i=favs.findIndex(x=>x.fileid===f.fileid);if(i>=0)fav
 // ---------- lecteur ----------
 const au=$('au');
 const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const streamUrl=f=>API_BASE+'/music/stream?'+new URLSearchParams({code,fileid:f.fileid,...(base?{base}:{})});
+async function srcFor(f){return forceProxy?streamUrl(f):linkFor(f)}
 async function linkFor(f){const j=await pc('getpublinkdownload',{code,fileid:f.fileid});return(/^https?:/.test(j.hosts[0])?'':'https://')+j.hosts[0]+j.path}
 async function play(list,i,startAt){
   clrErr();queue=list.slice();qi=i;retried=false;const f=queue[qi];
-  try{au.src=await linkFor(f)}catch(e){showErr(t('linkfail')+' [lien : '+(e.message||e)+']');return}
+  try{au.src=await srcFor(f)}catch(e){showErr(t('linkfail')+' [lien : '+(e.message||e)+']');return}
   pendingSeek=startAt||0;au.play().catch(()=>{});
   $('player').classList.remove('hide');$('pt').textContent=f.title||strip(f.name);$('pa').textContent=sub(f);
   ls.set('music-last',{f,pos:0});
@@ -178,9 +180,15 @@ au.ontimeupdate=()=>{if(au.duration){$('seek').value=Math.round(au.currentTime/a
   if('mediaSession' in navigator&&au.duration&&navigator.mediaSession.setPositionState){try{navigator.mediaSession.setPositionState({duration:au.duration,position:au.currentTime,playbackRate:1})}catch(e){}}};
 au.onplay=()=>$('pp').textContent='⏸';au.onpause=()=>$('pp').textContent='▶';
 au.onended=()=>step(1);
-au.onerror=async()=>{ // lien expiré : on en redemande un et on reprend au même endroit
-  const f=queue[qi];if(!f||retried){const c=au.error?au.error.code:0;showErr(t('linkfail')+' [lecture : code '+c+(au.error&&au.error.message?' '+au.error.message:'')+']');return}
-  retried=true;const pos=au.currentTime||0;try{au.src=await linkFor(f);pendingSeek=pos;au.play().catch(()=>{})}catch(e){showErr(t('linkfail')+' [lien : '+(e.message||e)+']')}};
+au.onerror=async()=>{ // 1) lien expiré : on en redemande un ; 2) fichier refusé au navigateur : repli par le serveur
+  const f=queue[qi];const c=au.error?au.error.code:0;if(!f){return}
+  const pos=au.currentTime||0;
+  try{
+    if(!retried){retried=true;au.src=await srcFor(f)}
+    else if(!forceProxy){forceProxy=true;ls.set('music-proxy',true);au.src=streamUrl(f)}
+    else{showErr(t('linkfail')+' [lecture : code '+c+(au.error&&au.error.message?' '+au.error.message:'')+']');return}
+    pendingSeek=pos;au.play().catch(()=>{})}
+  catch(e){showErr(t('linkfail')+' [lien : '+(e.message||e)+']')}};
 $('pp').onclick=()=>{if(!au.src){const l=ls.get('music-last',null);if(l)play([l.f],0,l.pos);return}au.paused?au.play():au.pause()};
 $('prev').onclick=()=>{if(au.currentTime>4)au.currentTime=0;else step(-1)};$('next').onclick=()=>step(1);
 $('seek').oninput=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration};
@@ -198,7 +206,7 @@ async function open(){
   catch(e){$('crumb').textContent='';showErr(t('fail')+(e.message||''))}}
 $('connect').onclick=()=>{const c=parseCode($('link').value);if(!c){showErr(t('bad'));return}clrErr();code=c;ls.set('music-code',c);base=null;open()};
 $('forget').onclick=()=>{code='';ls.set('music-code','');tree=null;au.pause();$('player').classList.add('hide');$('lib').classList.add('hide');$('setup').classList.remove('hide');$('link').value='';clrErr()};
-$('reload').onclick=()=>{base=null;open()};
+$('reload').onclick=()=>{base=null;forceProxy=false;ls.set('music-proxy',false);open()};
 $('q').oninput=()=>{if(mode==='favs')mode='browse';render()};
 $('favBtn').onclick=()=>{if(!tree)return;if(mode==='favs'){mode='browse'}else{$('q').value='';mode='favs'}render()};
 texts();syncBtns();
